@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06101c">
+<meta http-equiv="Cache-Control" content="no-cache">
+<title>Home Loan EMI Tracker</title>
+<meta name="description" content="Private home-loan EMI tracker: disbursements, pre-EMI interest, EMIs, prepayments and family split.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#06101c;--card:linear-gradient(160deg,#10202f,#0a1622);--line:rgba(180,220,210,.13);--text:#eef7f5;--muted:#8fa7a3;
+        --teal:#5fe0c0;--mint:#a9f5df;--gold:#ffd27a;--rose:#ff9aa6;--blue:#8fd0ff}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:Sora,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  body{background:radial-gradient(900px 600px at 90% -10%,rgba(95,224,192,.16),transparent 60%),radial-gradient(700px 500px at -10% 40%,rgba(143,208,255,.10),transparent 60%),var(--bg)}
+  .num{font-family:Unbounded,Sora,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .wrap{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:linear-gradient(135deg,#d9fff3,#5fe0c0 60%,#1f8f78)}
+  .brand small{display:block;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--teal)}
+  .brand b{font-size:15px}
+  .topr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .pill{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);padding:7px 11px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line);max-width:260px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--gold);flex:0 0 auto}.dot.ok{background:var(--teal);box-shadow:0 0 8px var(--teal)}
+  .gbtn{display:inline-flex;align-items:center;gap:8px;border:0;background:#fff;color:#1f2937;font:700 12.5px Sora,sans-serif;padding:8px 13px;border-radius:999px;cursor:pointer}
+  .gbtn.ghost{background:rgba(255,255,255,.06);color:var(--muted);border:1px solid var(--line)}
+  .gbtn[hidden]{display:none}
+  .hero{margin-top:18px;padding:22px;border-radius:26px;background:linear-gradient(140deg,#123b34,#0b1f2b 70%);border:1px solid rgba(95,224,192,.3);position:relative;overflow:hidden}
+  .hero .eyebrow{font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:var(--mint)}
+  .hero h1{margin:6px 0 2px;font:800 clamp(22px,5vw,34px)/1.1 Unbounded,Sora,sans-serif;letter-spacing:-.02em}
+  .hero .sub{color:var(--muted);font-size:13px}
+  .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+  @media(min-width:900px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .kpi{padding:14px;border-radius:18px;background:rgba(0,0,0,.22);border:1px solid var(--line)}
+  .kpi .k{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .kpi .v{font-size:clamp(18px,4.6vw,24px);font-weight:800;margin-top:6px}
+  .kpi .s{font-size:11.5px;color:var(--muted);margin-top:4px}
+  .kpi.hl{background:rgba(95,224,192,.12);border-color:rgba(95,224,192,.4)} .kpi.hl .v{color:var(--mint)}
+  .phase{margin-top:16px}
+  .bar{position:relative;height:10px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+  .bar i{position:absolute;inset:0 auto 0 0;border-radius:999px;background:linear-gradient(90deg,#5fe0c0,#d9fff3)}
+  .phase .lbl{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:6px;gap:8px;flex-wrap:wrap}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}
+  @media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.span2{grid-column:1/-1}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;min-width:0}
+  .card h2{margin:0 0 12px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .btn{border:1px solid rgba(95,224,192,.4);background:rgba(95,224,192,.12);color:var(--mint);font:700 12px Sora,sans-serif;padding:7px 12px;border-radius:999px;cursor:pointer;letter-spacing:0;text-transform:none}
+  .btn.solid{background:linear-gradient(135deg,#d9fff3,#5fe0c0);color:#06231c;border:0;padding:11px 16px;font-size:14px}
+  .btn.warn{border-color:rgba(255,154,166,.4);background:rgba(255,154,166,.1);color:var(--rose)}
+  .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .form label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);font-weight:600}
+  .form label.full{grid-column:1/-1}
+  input,select{background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:12px;color:var(--text);font:600 14px Sora,sans-serif;padding:10px 11px;outline:0;width:100%;min-width:0}
+  .bysel{padding:5px 8px;font-size:12px;border-radius:10px;width:auto}
+  input:focus,select:focus{border-color:rgba(95,224,192,.6)}
+  .row-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .tbl{width:100%;border-collapse:collapse;font-size:13px}
+  .tbl th,.tbl td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  .tbl th:first-child,.tbl td:first-child{text-align:left}
+  .tbl th{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .tbl td.note{text-align:left;color:var(--muted);white-space:normal;font-size:12px}
+  .tw{overflow-x:auto;border-radius:14px;border:1px solid var(--line)}
+  .tag{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .t-interest{background:rgba(255,210,122,.15);color:var(--gold)} .t-emi{background:rgba(143,208,255,.15);color:var(--blue)} .t-prepay{background:rgba(95,224,192,.15);color:var(--mint)}
+  .x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:4px 6px;border-radius:8px}.x:hover,.x.armed{color:var(--rose);background:rgba(255,154,166,.1)}
+  .split{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+  .split>div{padding:12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+  .split .who{font-size:12px;font-weight:700} .split .amt{font-size:18px;font-weight:800;margin-top:4px} .split .pct{font-size:11px;color:var(--muted);margin-top:2px}
+  .sim{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+  .sim>div{padding:12px;border-radius:14px;background:rgba(0,0,0,.22);border:1px solid var(--line)}
+  .sim .k{font-size:10.5px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase} .sim .v{font-size:17px;font-weight:800;margin-top:4px}
+  .sim .good{color:var(--mint)}
+  svg.chart{width:100%;height:200px;display:block}
+  .legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .empty{padding:28px 12px;text-align:center;color:var(--muted);font-size:13px}
+  .setup{max-width:560px;margin:40px auto;text-align:center}
+  .setup h2{font:800 22px Unbounded,Sora,sans-serif;margin:8px 0}
+  .setup p{color:var(--muted);font-size:14px;line-height:1.6}
+  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(160%);z-index:70;width:min(92vw,440px);background:rgba(10,24,32,.96);border:1px solid rgba(95,224,192,.35);border-radius:18px;padding:13px 16px;font-size:14px;line-height:1.45;transition:transform .45s cubic-bezier(.2,1.3,.4,1)}
+  .toast.show{transform:translateX(-50%) translateY(0)} .toast b{color:var(--mint)}
+  footer{margin-top:22px;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.7}
+  [hidden]{display:none!important}
+
+  .bset{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+  .bset label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);font-weight:600}
+  .bshare{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .bshare>div{padding:9px 10px;border-radius:12px;background:rgba(255,210,122,.08);border:1px solid rgba(255,210,122,.3)}
+  .bshare>div:last-child{background:rgba(143,208,255,.08);border-color:rgba(143,208,255,.3)}
+  .bshare span{display:block;font-size:10.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+  .bshare b{font-size:17px}
+  @media(max-width:640px){.bset{grid-template-columns:1fr 1fr}.bshare{grid-column:1/-1}}
+  .bform{margin-top:12px;padding:12px;border-radius:16px;background:rgba(0,0,0,.2);border:1px solid var(--line)}
+  .bprev{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .bprev>div{padding:10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:11px;color:var(--muted)}
+  .bprev b{display:block;font-size:16px;color:#fff;margin-top:3px}
+  .bprev .own b{color:var(--gold)} .bprev .bank b{color:var(--blue)}
+  .bsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+  .bsum>div{padding:11px 12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+  .bsum .k{font-size:10.5px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+  .bsum .v{font-size:17px;font-weight:800;margin-top:4px}
+  .bsum .s{font-size:11px;color:var(--muted);margin-top:2px}
+  .bsum .bar{margin-top:7px;height:6px}
+  .st{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .st.done{background:rgba(95,224,192,.15);color:var(--mint)} .st.due{background:rgba(255,154,166,.15);color:var(--rose)} .st.part{background:rgba(255,210,122,.15);color:var(--gold)}
+  .payin{width:110px;padding:6px 8px;font-size:12.5px;text-align:right}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><div class="logo">🏠</div><div><small>Home loan</small><b id="bTitle">EMI Tracker</b></div></div>
+    <div class="topr">
+      <div class="pill"><i class="dot" id="syncDot"></i><span id="syncTxt">Loading…</span></div>
+      <button class="gbtn" id="gSign" hidden><svg viewBox="0 0 48 48" width="16" height="16" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Sign in to sync</span></button>
+      <button class="gbtn ghost" id="gOut" hidden title="Sign out">⎋</button>
+    </div>
+  </div>
+
+  <!-- shown until a loan exists -->
+  <section class="setup" id="setup" hidden>
+    <div style="font-size:52px">🏠</div>
+    <h2>Set up your home loan</h2>
+    <p>Your loan details are private. They're saved only to your Google account (when signed in) or this browser — never in this site's public code.</p>
+    <p id="setupHint"></p>
+    <div class="row-actions" style="justify-content:center">
+      <button class="btn solid" id="importBtn" hidden>Load my loan details</button>
+      <button class="btn" id="blankBtn">Start with a blank loan</button>
+    </div>
+  </section>
+
+  <main id="app" hidden>
+    <section class="hero">
+      <div class="eyebrow" id="hBank">Home loan</div>
+      <h1 id="hTitle">Home loan</h1>
+      <div class="sub" id="hSub"></div>
+      <div class="kpis">
+        <div class="kpi hl"><div class="k">Outstanding principal</div><div class="v num" id="kOut">₹—</div><div class="s" id="kOutS"></div></div>
+        <div class="kpi"><div class="k">Next payment</div><div class="v num" id="kNext">₹—</div><div class="s" id="kNextS"></div></div>
+        <div class="kpi"><div class="k">Paid so far</div><div class="v num" id="kPaid">₹—</div><div class="s" id="kPaidS"></div></div>
+        <div class="kpi"><div class="k" id="kEndK">Loan-free by</div><div class="v" id="kEnd">—</div><div class="s" id="kEndS"></div></div>
+      </div>
+      <div class="phase"><div class="bar"><i id="pBar" style="width:0"></i></div><div class="lbl"><span id="pL"></span><span id="pR"></span></div></div>
+    </section>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Add a payment</h2>
+        <div class="form">
+          <label>Date<input type="date" id="pDate"></label>
+          <label>Type<select id="pType"><option value="interest">Pre-EMI interest</option><option value="emi">EMI</option><option value="prepay">Prepayment</option></select></label>
+          <label>Amount (₹)<input id="pAmt" inputmode="decimal" placeholder="0"></label>
+          <label>Paid by<select id="pBy"></select></label>
+          <label class="full">Note<input id="pNote" placeholder="optional" maxlength="80"></label>
+        </div>
+        <div class="row-actions"><button class="btn solid" id="pAdd">Add payment</button><span id="pHint" style="font-size:12px;color:var(--muted);align-self:center"></span></div>
+      </div>
+
+      <div class="card">
+        <h2>Who paid what</h2>
+        <div class="split" id="split"></div>
+        <div style="font-size:12px;color:var(--muted);margin-top:10px" id="splitNote"></div>
+      </div>
+
+      <div class="card span2 builder">
+        <h2>🏗️ Builder demands <button class="btn" id="bToggle">+ New demand</button></h2>
+        <div class="bset">
+          <label>House value (₹)<input id="bVal" inputmode="decimal"></label>
+          <label>Home loan (₹)<input id="bLoan" inputmode="decimal"></label>
+          <div class="bshare"><div><span>You pay</span><b class="num" id="bOwnPct">—</b></div><div><span>Bank pays</span><b class="num" id="bBankPct">—</b></div></div>
+        </div>
+        <div class="form bform" id="bForm" hidden>
+          <label>Demand date<input type="date" id="bDate"></label>
+          <label>Stage<input id="bStage" placeholder="e.g. 5th slab" maxlength="60"></label>
+          <label>Stage % of house value<input id="bPct" inputmode="decimal" placeholder="e.g. 5"></label>
+          <label>Demand amount (₹)<input id="bAmt" inputmode="decimal" placeholder="auto from %"></label>
+          <label class="full">GST added by builder (₹, optional)<input id="bGst" inputmode="decimal" placeholder="0"></label>
+          <div class="bprev full" id="bPrev"></div>
+          <div class="row-actions full" style="grid-column:1/-1"><button class="btn solid" id="bAdd">Add demand</button></div>
+        </div>
+        <div class="bsum" id="bSum"></div>
+        <div class="tw" style="margin-top:10px"><table class="tbl" id="bTbl"></table></div>
+      </div>
+
+      <div class="card span2">
+        <h2>Payments <span id="payCount" style="letter-spacing:0;text-transform:none"></span></h2>
+        <div class="tw"><table class="tbl" id="payTbl"></table></div>
+      </div>
+
+      <div class="card">
+        <h2>Prepayment planner</h2>
+        <div class="form">
+          <label>One-time prepayment (₹)<input id="sOnce" inputmode="decimal" placeholder="e.g. 200000"></label>
+          <label>Extra every month (₹)<input id="sMonthly" inputmode="decimal" placeholder="e.g. 5000"></label>
+        </div>
+        <div class="sim" id="sim"></div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:8px">Assumes the bank keeps the EMI the same and shortens the tenure (the usual default). Rate changes aren't predicted.</div>
+      </div>
+
+      <div class="card">
+        <h2>Balance over time</h2>
+        <svg class="chart" id="chart" viewBox="0 0 600 200" preserveAspectRatio="none"></svg>
+        <div class="legend"><span><i style="background:#5fe0c0"></i>Current plan</span><span><i style="background:#ffd27a"></i>With planner prepayments</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Disbursements <button class="btn" id="dToggle">+ Add</button></h2>
+        <div class="form" id="dForm" hidden>
+          <label>Date<input type="date" id="dDate"></label>
+          <label>Amount (₹)<input id="dAmt" inputmode="decimal"></label>
+          <label class="full">Note<input id="dNote" maxlength="80" placeholder="e.g. 5th slab to builder"></label>
+          <div class="row-actions full" style="grid-column:1/-1"><button class="btn solid" id="dAdd">Add disbursement</button></div>
+        </div>
+        <div class="tw" style="margin-top:10px"><table class="tbl" id="disTbl"></table></div>
+      </div>
+
+      <div class="card">
+        <h2>Loan details <button class="btn" id="lEdit">Edit</button></h2>
+        <div class="form" id="lForm">
+          <label class="full">Lender<input id="lBank"></label>
+          <label class="full">Property / label<input id="lProp"></label>
+          <label>Sanctioned (₹)<input id="lSanc" inputmode="decimal"></label>
+          <label>Interest rate (% p.a.)<input id="lRate" inputmode="decimal"></label>
+          <label>EMI amount (₹)<input id="lEmi" inputmode="decimal"></label>
+          <label>Number of EMIs<input id="lTen" inputmode="numeric"></label>
+          <label>First EMI date<input type="date" id="lStart"></label>
+          <label>Due day of month<input id="lDue" inputmode="numeric"></label>
+          <label>Outstanding per bank (₹)<input id="lBankOut" inputmode="decimal" placeholder="from statement"></label>
+          <label>…as on<input type="date" id="lBankAsOf"></label>
+          <label class="full">Payers & share % (e.g. Yash 50, Dewang 50)<input id="lSplit"></label>
+        </div>
+        <div class="row-actions" id="lActs" hidden><button class="btn solid" id="lSave">Save</button><button class="btn" id="lCancel">Cancel</button></div>
+      </div>
+
+      <div class="card span2">
+        <h2>Repayment schedule <span style="letter-spacing:0;text-transform:none" id="schNote"></span></h2>
+        <div class="tw"><table class="tbl" id="schTbl"></table></div>
+        <div class="row-actions"><button class="btn" id="schMore">Show yearly summary</button></div>
+      </div>
+    </div>
+
+    <footer>Estimates use the rate and EMI you enter; your bank statement is the final word.<br>
+      <button class="btn warn" id="resetBtn" style="margin-top:10px">Reset this loan</button></footer>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const IST = "Asia/Kolkata", LS = "homeloan_v1";
+  const inr = (n, d = 0) => "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const num = v => { const n = parseFloat(String(v ?? "").replace(/[^\d.\-]/g, "")); return isFinite(n) ? n : 0; };
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const D = s => new Date(s + "T00:00:00");
+  const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const today = () => new Date().toLocaleDateString("en-CA", { timeZone: IST });
+  const fmtD = s => s ? D(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+  const fmtM = d => d.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  let tt; const toast = h => { const t = $("toast"); t.innerHTML = h; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 3800); };
+  const setSync = (ok, t) => { $("syncDot").className = "dot" + (ok ? " ok" : ""); $("syncTxt").textContent = t; };
+
+  // ---------- state ----------
+  let L = null;   // { loan:{...}, disb:[], pays:[] }
+  const BLANK = () => ({ loan: { bank: "", prop: "", sanctioned: 0, rate: 8.5, emi: 0, tenure: 240, emiStart: "", dueDay: 10, payers: [{ name: "Me", pct: 100 }] }, disb: [], pays: [], builder: { value: 0, demands: [] } });
+  function lsLoad(){ try { return JSON.parse(localStorage.getItem(LS) || "null"); } catch(e){ return null; } }
+  function lsSave(){ try { localStorage.setItem(LS, JSON.stringify(L)); } catch(e){} }
+
+  // one-time private import: data arrives in the link's #fragment (never sent to the server, never in the repo)
+  let pending = null;
+  try { const m = location.hash.match(/^#import=(.+)$/); if (m) { pending = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/"))))); history.replaceState(null, "", location.pathname); } } catch(e){ pending = null; }
+
+  // ---------- maths ----------
+  const mRate = () => L.loan.rate / 1200;
+  const disbursed = () => L.disb.reduce((a, d) => a + num(d.amount), 0);
+  function principalPaid(){   // balance from disbursements, prepayments and EMIs; a bank-statement figure overrides everything up to its date
+    const ev = [...L.disb.map(d => ({ d: d.date, t: "D", a: num(d.amount) })), ...L.pays.map(p => ({ d: p.date, t: p.type, a: num(p.amount) }))].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : (a.t === "D" ? -1 : 1));
+    const bo = num(L.loan.bankOut), asOf = L.loan.bankAsOf;
+    let bal = 0, paid = 0, from = "";
+    if (bo && asOf) { bal = bo; from = asOf; paid = Math.max(0, L.disb.filter(d => d.date <= asOf).reduce((a, d) => a + num(d.amount), 0) - bo); }
+    for (const e of ev) { if (from && e.d <= from) continue;
+      if (e.t === "D") bal += e.a;
+      else if (e.t === "prepay") { bal -= e.a; paid += e.a; }
+      else if (e.t === "emi") { const p = Math.max(0, e.a - bal * mRate()); bal -= p; paid += p; } }
+    return { bal: Math.max(0, bal), paid };
+  }
+  function amort(bal, emi, startDate, extraMonthly = 0, maxN = 600){
+    const r = mRate(), rows = []; let d = new Date(startDate), n = 0, interest = 0;
+    if (!(emi > bal * r)) return { rows, months: Infinity, interest: Infinity };
+    while (bal > 0.5 && n < maxN) { const i = bal * r; let p = Math.min(bal, emi + extraMonthly - i); bal -= p; interest += i;
+      rows.push({ n: ++n, date: new Date(d), emi: p + i, i, p, bal }); d.setMonth(d.getMonth() + 1); }
+    return { rows, months: n, interest };
+  }
+  const emiFor = (P, n) => { const r = mRate(); return r ? P * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1) : P / n; };
+  function nextDue(){
+    const t = D(today()), day = L.loan.dueDay || 10; let d = new Date(t.getFullYear(), t.getMonth(), day);
+    if (d < t) d.setMonth(d.getMonth() + 1);
+    const paidThisCycle = L.pays.some(p => p.type !== "prepay" && D(p.date) > new Date(d.getFullYear(), d.getMonth() - 1, day) && D(p.date) <= d);
+    if (paidThisCycle) d.setMonth(d.getMonth() + 1);
+    return d;
+  }
+
+  // ---------- render ----------
+  function render(){
+    if (!L) { $("app").hidden = true; $("setup").hidden = false; return; }
+    $("setup").hidden = true; $("app").hidden = false;
+    const ln = L.loan, { bal, paid: prinPaid } = principalPaid(), dis = disbursed();
+    const start = ln.emiStart ? D(ln.emiStart) : null, inEmi = start && D(today()) >= start;
+    const emi = ln.emi || (ln.sanctioned && ln.tenure ? emiFor(ln.sanctioned, ln.tenure) : 0);
+    $("bTitle").textContent = ln.prop || "EMI Tracker"; document.title = (ln.prop || "Home loan") + " · EMI";
+    $("hBank").textContent = (ln.bank || "Home loan") + (ln.rate ? " · " + ln.rate + "% p.a." : "");
+    $("hTitle").textContent = ln.prop || "Home loan";
+    $("hSub").textContent = `Sanctioned ${inr(ln.sanctioned)} · disbursed ${inr(dis)} (${ln.sanctioned ? (dis / ln.sanctioned * 100).toFixed(0) : 0}%)` + (emi ? ` · EMI ${inr(emi, 2)} × ${ln.tenure}` : "");
+    $("kOut").textContent = inr(bal, bal % 1 ? 2 : 0);
+    $("kOutS").textContent = (ln.bankOut && ln.bankAsOf ? `per bank on ${fmtD(ln.bankAsOf)} · ` : "") + (prinPaid ? `${inr(prinPaid)} principal repaid` : "nothing repaid yet");
+    const nd = nextDue(), ndEmi = start && nd >= start;
+    const days = Math.round((nd - new Date(nd.getFullYear(), nd.getMonth() - 1, nd.getDate())) / 864e5);
+    const estInt = bal * ln.rate / 100 * days / 365;
+    $("kNext").textContent = ndEmi ? inr(emi, 2) : "≈ " + inr(estInt);
+    $("kNextS").textContent = (ndEmi ? "EMI" : "Pre-EMI interest (estimate)") + " · due " + fmtD(iso(nd));
+    const tot = L.pays.reduce((a, p) => a + num(p.amount), 0), intPaid = L.pays.filter(p => p.type === "interest").reduce((a, p) => a + num(p.amount), 0);
+    $("kPaid").textContent = inr(tot);
+    $("kPaidS").textContent = `${inr(intPaid)} pre-EMI interest · ${L.pays.length} payment${L.pays.length === 1 ? "" : "s"}`;
+    // projection from EMI start (or today if already in EMI phase) using the full expected loan
+    const base = Math.max(bal, (ln.sanctioned || 0) - prinPaid);
+    const fromDate = inEmi ? nd : (start || nd);
+    const plan = emi ? amort(inEmi ? bal : base, emi, fromDate) : { rows: [], months: 0, interest: 0 };
+    if (plan.rows.length) { const last = plan.rows[plan.rows.length - 1].date;
+      $("kEnd").textContent = fmtM(last);
+      const over = ln.tenure && plan.months > ln.tenure + 1 ? plan.months - ln.tenure : 0;
+      $("kEndS").innerHTML = `${plan.months} EMIs · ≈ ${inr(plan.interest)} interest ahead` + (over ? `<br><span style="color:var(--gold)">⚠ ${over} more than the ${ln.tenure} planned at ${ln.rate}% — keeping ${ln.tenure} needs ≈ ${inr(emiFor(Math.max(bal, (ln.sanctioned || 0) - prinPaid), ln.tenure))} EMI</span>` : ""); }
+    else { $("kEnd").textContent = "—"; $("kEndS").textContent = "add EMI & first EMI date"; }
+    // phase bar
+    if (start && !inEmi) { const first = L.disb.length ? D(L.disb.map(d => d.date).sort()[0]) : D(today());
+      const pct = Math.min(100, Math.max(0, (D(today()) - first) / (start - first) * 100));
+      $("pBar").style.width = pct + "%"; $("pL").textContent = "Pre-EMI (moratorium) — interest only";
+      const mLeft = Math.max(0, (start.getFullYear() - D(today()).getFullYear()) * 12 + start.getMonth() - D(today()).getMonth());
+      $("pR").textContent = `EMIs start ${fmtD(ln.emiStart)} · ${mLeft} months to go`; }
+    else if (start) { const done = L.pays.filter(p => p.type === "emi").length; $("pBar").style.width = Math.min(100, done / (ln.tenure || 1) * 100) + "%";
+      $("pL").textContent = `${done} of ${ln.tenure} EMIs paid`; $("pR").textContent = `${Math.max(0, plan.months)} to go at current pace`; }
+    else { $("pBar").style.width = "0"; $("pL").textContent = "Add your first EMI date in Loan details"; $("pR").textContent = ""; }
+
+    renderBuilder(); renderPayers(); renderPays(); renderDisb(); renderLoanForm(); renderSim(base, emi, fromDate, inEmi ? bal : base, plan); renderSchedule(plan);
+  }
+
+  function payers(){ return (L.loan.payers || []).filter(p => p.name); }
+  function renderPayers(){
+    const sel = $("pBy"), cur = sel.value; sel.innerHTML = payers().map(p => `<option>${esc(p.name)}</option>`).join("") + `<option value="">Shared / other</option>`; if (cur) sel.value = cur;
+    const tot = L.pays.reduce((a, p) => a + num(p.amount), 0);
+    const by = {}; L.pays.forEach(p => { const k = p.by || "Shared / other"; by[k] = (by[k] || 0) + num(p.amount); });
+    $("split").innerHTML = payers().concat(by["Shared / other"] ? [{ name: "Shared / other", pct: null }] : []).map(p => {
+      const a = by[p.name] || 0, due = p.pct != null ? tot * p.pct / 100 : null;
+      return `<div><div class="who">${esc(p.name)}${p.pct != null ? ` · ${p.pct}%` : ""}</div><div class="amt num">${inr(a)}</div>
+        <div class="pct">${tot ? (a / tot * 100).toFixed(0) : 0}% of payments${due != null ? ` · share ${inr(due)} (${a - due >= 0 ? "+" : "−"}${inr(Math.abs(a - due))})` : ""}</div></div>`; }).join("");
+    $("splitNote").textContent = payers().length > 1 ? "“Share” is each person's agreed % of everything paid so far; + means paid more than their share." : "Add more payers in Loan details to track a split.";
+  }
+
+  function renderPays(){
+    const rows = [...L.pays].sort((a, b) => a.date < b.date ? 1 : -1);
+    $("payCount").textContent = rows.length ? rows.length + " entries" : "";
+    $("payTbl").innerHTML = rows.length ? `<thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Paid by</th><th>Note</th><th></th></tr></thead><tbody>` +
+      rows.map(p => `<tr><td>${fmtD(p.date)}</td><td><span class="tag t-${p.type}">${{ interest: "Interest", emi: "EMI", prepay: "Prepayment" }[p.type]}</span></td><td class="num">${inr(p.amount, num(p.amount) % 1 ? 2 : 0)}</td><td><select class="bysel" data-id="${p.id}">${payers().map(x => `<option${x.name === p.by ? " selected" : ""}>${esc(x.name)}</option>`).join("")}<option value=""${p.by ? "" : " selected"}>—</option></select></td><td class="note">${esc(p.note || "")}</td><td><button class="x" data-del="pay:${p.id}">✕</button></td></tr>`).join("") + "</tbody>"
+      : `<tr><td class="empty">No payments yet.</td></tr>`;
+  }
+  function renderDisb(){
+    const rows = [...L.disb].sort((a, b) => a.date < b.date ? -1 : 1); let run = 0;
+    $("disTbl").innerHTML = rows.length ? `<thead><tr><th>Date</th><th>Amount</th><th>Total</th><th>Note</th><th></th></tr></thead><tbody>` +
+      rows.map(d => { run += num(d.amount); return `<tr><td>${fmtD(d.date)}</td><td class="num">${inr(d.amount)}</td><td class="num">${inr(run)}</td><td class="note">${esc(d.note || "")}</td><td><button class="x" data-del="dis:${d.id}">✕</button></td></tr>`; }).join("") +
+      `</tbody><tfoot><tr><td>Still to come</td><td class="num">${inr(Math.max(0, L.loan.sanctioned - run))}</td><td></td><td class="note">of ${inr(L.loan.sanctioned)} sanctioned</td><td></td></tr></tfoot>`
+      : `<tr><td class="empty">No disbursements yet.</td></tr>`;
+  }
+  let editing = false;
+  function renderLoanForm(){
+    const ln = L.loan, set = (id, v) => { if (!editing) $(id).value = v ?? ""; };
+    set("lBank", ln.bank); set("lProp", ln.prop); set("lSanc", ln.sanctioned || ""); set("lRate", ln.rate || ""); set("lEmi", ln.emi || ""); set("lTen", ln.tenure || "");
+    set("lStart", ln.emiStart); set("lBankOut", ln.bankOut || ""); set("lBankAsOf", ln.bankAsOf || ""); set("lDue", ln.dueDay || 10); set("lSplit", (ln.payers || []).map(p => `${p.name} ${p.pct}`).join(", "));
+    $("lForm").querySelectorAll("input").forEach(i => i.disabled = !editing); $("lActs").hidden = !editing; $("lEdit").hidden = editing;
+  }
+  function renderSim(base, emi, fromDate, startBal, plan){
+    const once = num($("sOnce").value), monthly = num($("sMonthly").value);
+    if (!emi || !plan.rows.length) { $("sim").innerHTML = `<div style="grid-column:1/-1" class="empty">Add the EMI and first EMI date to plan prepayments.</div>`; drawChart(plan, null); return; }
+    const alt = amort(Math.max(0, startBal - once), emi, fromDate, monthly);
+    const mSaved = plan.months - alt.months, iSaved = plan.interest - alt.interest;
+    const end = alt.rows.length ? alt.rows[alt.rows.length - 1].date : null;
+    $("sim").innerHTML = `<div><div class="k">Loan-free by</div><div class="v">${end ? fmtM(end) : "—"}</div></div>
+      <div><div class="k">EMIs</div><div class="v">${alt.months}${mSaved > 0 ? ` <span class="good" style="font-size:12px">−${mSaved}</span>` : ""}</div></div>
+      <div><div class="k">Interest saved</div><div class="v good">${iSaved > 0 ? inr(iSaved) : "₹0"}</div></div>
+      <div><div class="k">Time saved</div><div class="v good">${mSaved > 0 ? `${Math.floor(mSaved / 12)}y ${mSaved % 12}m` : "—"}</div></div>`;
+    drawChart(plan, (once || monthly) ? alt : null);
+  }
+  function drawChart(plan, alt){
+    const svg = $("chart"); if (!plan.rows.length) { svg.innerHTML = ""; return; }
+    const W = 600, H = 200, max = plan.rows[0].bal + plan.rows[0].p, n = plan.rows.length;
+    const path = rows => rows.map((r, i) => `${i ? "L" : "M"}${(i / (n - 1) * (W - 10) + 5).toFixed(1)} ${(H - 18 - r.bal / max * (H - 30)).toFixed(1)}`).join(" ");
+    const yrs = []; for (let i = 0; i < n; i += 60) yrs.push(`<text x="${(i / (n - 1) * (W - 10) + 5).toFixed(0)}" y="${H - 3}" fill="#8fa7a3" font-size="11">${plan.rows[i].date.getFullYear()}</text>`);
+    svg.innerHTML = `<path d="${path(plan.rows)} L${W - 5} ${H - 18} L5 ${H - 18} Z" fill="rgba(95,224,192,.12)"/><path d="${path(plan.rows)}" fill="none" stroke="#5fe0c0" stroke-width="2.5" vector-effect="non-scaling-stroke"/>` +
+      (alt && alt.rows.length ? `<path d="${path(alt.rows)}" fill="none" stroke="#ffd27a" stroke-width="2.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>` : "") + yrs.join("");
+  }
+  let yearly = false;
+  function renderSchedule(plan){
+    if (!plan.rows.length) { $("schTbl").innerHTML = `<tr><td class="empty">Schedule appears once the EMI and first EMI date are set.</td></tr>`; $("schNote").textContent = ""; return; }
+    $("schNote").textContent = `${plan.months} EMIs from ${fmtM(plan.rows[0].date)}`;
+    if (yearly) { const by = {}; plan.rows.forEach(r => { const y = r.date.getFullYear(); (by[y] = by[y] || { y, i: 0, p: 0, bal: 0, n: 0 }); by[y].i += r.i; by[y].p += r.p; by[y].bal = r.bal; by[y].n++; });
+      $("schTbl").innerHTML = `<thead><tr><th>Year</th><th>EMIs</th><th>Interest</th><th>Principal</th><th>Balance</th></tr></thead><tbody>` +
+        Object.values(by).map(r => `<tr><td>${r.y}</td><td>${r.n}</td><td class="num">${inr(r.i)}</td><td class="num">${inr(r.p)}</td><td class="num">${inr(r.bal)}</td></tr>`).join("") + "</tbody>"; }
+    else $("schTbl").innerHTML = `<thead><tr><th>#</th><th>Month</th><th>EMI</th><th>Interest</th><th>Principal</th><th>Balance</th></tr></thead><tbody>` +
+      plan.rows.slice(0, 24).map(r => `<tr><td>${r.n}</td><td>${fmtM(r.date)}</td><td class="num">${inr(r.emi)}</td><td class="num">${inr(r.i)}</td><td class="num">${inr(r.p)}</td><td class="num">${inr(r.bal)}</td></tr>`).join("") +
+      `</tbody><tfoot><tr><td colspan="6" style="text-align:center;color:var(--muted);font-size:12px">First 24 EMIs shown · switch to yearly summary for the full term</td></tr></tfoot>`;
+    $("schMore").textContent = yearly ? "Show first 24 months" : "Show yearly summary";
+  }
+
+
+  // ---------- builder demands: split each demand between own contribution and the bank ----------
+  function bShares(){ const b = L.builder || (L.builder = { value: 0, demands: [] }); const v = num(b.value), loan = num(b.loan || L.loan.sanctioned);
+    const bank = v ? Math.min(1, loan / v) : 0; return { v, loan, bank, own: v ? 1 - bank : 0 }; }
+  function renderBuilder(){
+    const b = L.builder || (L.builder = { value: 0, demands: [] }), sh = bShares();
+    if (document.activeElement !== $("bVal")) $("bVal").value = b.value || ""; if (document.activeElement !== $("bLoan")) $("bLoan").value = b.loan || L.loan.sanctioned || "";
+    $("bOwnPct").textContent = sh.v ? (sh.own * 100).toFixed(2) + "%" : "—"; $("bBankPct").textContent = sh.v ? (sh.bank * 100).toFixed(2) + "%" : "—";
+    const ds = [...b.demands].sort((x, y) => x.date < y.date ? -1 : 1);
+    let demTot = 0, ownDue = 0, bankDue = 0, ownPaid = 0, bankPaid = 0;
+    ds.forEach(d => { const a = num(d.amount) + num(d.gst), po = num(d.paidOwn), pb = num(d.paidBank); demTot += a; ownPaid += po; bankPaid += pb;
+      if (po + pb < a - 1) { ownDue += Math.max(0, a * sh.own - po); bankDue += Math.max(0, a * sh.bank - pb); } });
+    const pctDem = sh.v ? ds.reduce((a, d) => a + (num(d.pct) || num(d.amount) / sh.v * 100), 0) : 0;
+    const ownTotal = sh.v * sh.own, bankTotal = sh.loan;
+    $("bSum").innerHTML = ds.length ? `
+      <div><div class="k">Demanded so far</div><div class="v num">${inr(demTot)}</div><div class="s">${pctDem.toFixed(1)}% of house value</div><div class="bar"><i style="width:${Math.min(100, pctDem)}%"></i></div></div>
+      <div><div class="k">You · paid</div><div class="v num" style="color:var(--gold)">${inr(ownPaid)}</div><div class="s">of ${inr(ownTotal)} total · ${inr(Math.max(0, ownTotal - ownPaid))} left</div><div class="bar"><i style="width:${ownTotal ? Math.min(100, ownPaid / ownTotal * 100) : 0}%;background:linear-gradient(90deg,#ffd27a,#fff1c9)"></i></div></div>
+      <div><div class="k">Bank · disbursed</div><div class="v num" style="color:var(--blue)">${inr(bankPaid)}</div><div class="s">of ${inr(bankTotal)} loan · ${inr(Math.max(0, bankTotal - bankPaid))} left</div><div class="bar"><i style="width:${bankTotal ? Math.min(100, bankPaid / bankTotal * 100) : 0}%;background:linear-gradient(90deg,#8fd0ff,#e3f4ff)"></i></div></div>
+      <div><div class="k">Pending demands</div><div class="v num" style="color:var(--gold)">${inr(ownDue)} <span style="font-size:11px;color:var(--muted)">you</span></div><div class="s">${inr(bankDue)} from bank</div></div>
+      <div style="grid-column:1/-1;font-size:12px;color:var(--muted);background:none;border:0;padding:2px 2px 0">Overall so far you've paid <b style="color:#fff">${demTot ? (ownPaid / (ownPaid + bankPaid || 1) * 100).toFixed(1) : 0}%</b> and the bank <b style="color:#fff">${demTot ? (bankPaid / (ownPaid + bankPaid || 1) * 100).toFixed(1) : 0}%</b> of what's been paid to the builder (target ${(sh.own * 100).toFixed(2)}% / ${(sh.bank * 100).toFixed(2)}%).</div>` : `<div class="empty" style="grid-column:1/-1">Add a builder demand to see how much you pay and how much the bank pays.</div>`;
+    $("bTbl").innerHTML = ds.length ? `<thead><tr><th>Date</th><th>Stage</th><th>Demand</th><th>You (${(sh.own * 100).toFixed(2)}%)</th><th>Bank (${(sh.bank * 100).toFixed(2)}%)</th><th>You paid</th><th>Bank paid</th><th>Status</th><th></th></tr></thead><tbody>` +
+      ds.map(d => { const a = num(d.amount) + num(d.gst), o = a * sh.own, k = a * sh.bank, po = num(d.paidOwn), pb = num(d.paidBank), done = po + pb >= a - 1;
+        return `<tr><td>${fmtD(d.date)}</td><td style="text-align:left">${esc(d.stage || "")}${num(d.pct) ? ` <span style="color:var(--muted);font-size:11px">${num(d.pct)}%</span>` : ""}</td><td class="num">${inr(a)}${num(d.gst) ? `<div style="font-size:10.5px;color:var(--muted)">incl. GST ${inr(d.gst)}</div>` : ""}</td>
+          <td class="num" style="color:var(--gold)">${inr(o)}</td><td class="num" style="color:var(--blue)">${inr(k)}</td>
+          <td><input class="payin" data-b="${d.id}:paidOwn" value="${po || ""}" placeholder="0" inputmode="decimal"></td><td><input class="payin" data-b="${d.id}:paidBank" value="${pb || ""}" placeholder="0" inputmode="decimal"></td>
+          <td><span class="st ${done ? "done" : po + pb ? "part" : "due"}">${done ? "Paid" : po + pb ? "Part paid" : "Due"}</span></td><td><button class="x" data-del="dem:${d.id}">✕</button></td></tr>`; }).join("") + "</tbody>"
+      : "";
+    bPreview();
+  }
+  function bPreview(){ const sh = bShares(); let a = num($("bAmt").value); const pct = num($("bPct").value);
+    if (!a && pct && sh.v) a = sh.v * pct / 100; a += num($("bGst").value);
+    $("bPrev").innerHTML = a ? `<div>Total demand<b class="num">${inr(a)}</b></div><div class="own">You pay ${(sh.own * 100).toFixed(2)}%<b class="num">${inr(a * sh.own)}</b></div><div class="bank">Bank pays ${(sh.bank * 100).toFixed(2)}%<b class="num">${inr(a * sh.bank)}</b></div>` : ""; }
+  ["bPct", "bAmt", "bGst"].forEach(id => $(id).addEventListener("input", bPreview));
+  $("bPct").addEventListener("input", () => { const sh = bShares(); if (sh.v && num($("bPct").value)) $("bAmt").placeholder = inr(sh.v * num($("bPct").value) / 100).replace("₹", "") + " (auto)"; });
+  $("bToggle").onclick = () => { $("bForm").hidden = !$("bForm").hidden; if (!$("bDate").value) $("bDate").value = today(); };
+  $("bAdd").onclick = () => { const sh = bShares(), pct = num($("bPct").value); let a = num($("bAmt").value); if (!a && pct && sh.v) a = Math.round(sh.v * pct / 100);
+    if (!a) { toast("Enter the stage % or the demand amount."); return; }
+    L.builder.demands.push({ id: uid(), date: $("bDate").value || today(), stage: $("bStage").value.trim(), pct, amount: a, gst: num($("bGst").value), paidOwn: 0, paidBank: 0 });
+    ["bStage", "bPct", "bAmt", "bGst"].forEach(id => $(id).value = ""); $("bForm").hidden = true;
+    commit(`Demand added: you pay <b>${inr((a) * sh.own)}</b>, bank pays <b>${inr(a * sh.bank)}</b>.`); };
+  ["bVal", "bLoan"].forEach(id => $(id).addEventListener("change", () => { L.builder[id === "bVal" ? "value" : "loan"] = num($(id).value); commit(); }));
+  document.addEventListener("change", e => { const i = e.target.closest(".payin"); if (!i) return; const [id, f] = i.dataset.b.split(":"); const d = L.builder.demands.find(x => x.id === id); if (d) { d[f] = num(i.value); commit("Updated."); } });
+
+  // ---------- actions ----------
+  function commit(msg){ lsSave(); CLOUD.save(); render(); if (msg) toast(msg); }
+  $("pDate").value = today();
+  $("pAdd").onclick = () => {
+    const a = num($("pAmt").value), d = $("pDate").value; if (!a || !d) { toast("Enter a date and an amount."); return; }
+    const p = { id: uid(), date: d, type: $("pType").value, amount: a, by: $("pBy").value, note: $("pNote").value.trim() };
+    if (L.pays.some(x => x.date === p.date && num(x.amount) === a && x.type === p.type) && $("pAdd").dataset.ok !== "1") {
+      $("pAdd").dataset.ok = "1"; $("pHint").textContent = "Same payment already added for this date — tap again to add anyway."; setTimeout(() => { $("pAdd").dataset.ok = ""; $("pHint").textContent = ""; }, 6000); return; }
+    $("pAdd").dataset.ok = ""; $("pHint").textContent = "";
+    L.pays.push(p); $("pAmt").value = ""; $("pNote").value = ""; commit(`Added <b>${inr(a, a % 1 ? 2 : 0)}</b> ${p.type === "emi" ? "EMI" : p.type === "prepay" ? "prepayment" : "interest"}.`);
+  };
+  document.addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (!b) return;
+    if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Delete?"; setTimeout(() => { b.classList.remove("armed"); b.textContent = "✕"; }, 3000); return; }
+    const [k, id] = b.dataset.del.split(":"); if (k === "pay") L.pays = L.pays.filter(p => p.id !== id); else if (k === "dem") L.builder.demands = L.builder.demands.filter(d => d.id !== id); else L.disb = L.disb.filter(d => d.id !== id); commit("Deleted."); });
+  document.addEventListener("change", e => { const s = e.target.closest(".bysel"); if (!s) return; const p = L.pays.find(x => x.id === s.dataset.id); if (p) { p.by = s.value; commit("Updated who paid."); } });
+  $("dToggle").onclick = () => { $("dForm").hidden = !$("dForm").hidden; if (!$("dDate").value) $("dDate").value = today(); };
+  $("dAdd").onclick = () => { const a = num($("dAmt").value), d = $("dDate").value; if (!a || !d) { toast("Enter a date and an amount."); return; }
+    L.disb.push({ id: uid(), date: d, amount: a, note: $("dNote").value.trim() }); $("dAmt").value = ""; $("dNote").value = ""; $("dForm").hidden = true; commit(`Disbursement of <b>${inr(a)}</b> added.`); };
+  $("lEdit").onclick = () => { editing = true; renderLoanForm(); };
+  $("lCancel").onclick = () => { editing = false; renderLoanForm(); };
+  $("lSave").onclick = () => {
+    const payers = $("lSplit").value.split(",").map(s => s.trim()).filter(Boolean).map(s => { const m = s.match(/^(.*?)[\s:]+(\d+(?:\.\d+)?)%?$/); return m ? { name: m[1].trim(), pct: +m[2] } : { name: s, pct: 0 }; });
+    L.loan = { bank: $("lBank").value.trim(), prop: $("lProp").value.trim(), sanctioned: num($("lSanc").value), rate: num($("lRate").value), emi: num($("lEmi").value),
+      tenure: Math.round(num($("lTen").value)), emiStart: $("lStart").value, bankOut: num($("lBankOut").value) || 0, bankAsOf: $("lBankAsOf").value, dueDay: Math.min(28, Math.max(1, Math.round(num($("lDue").value) || 10))), payers: payers.length ? payers : [{ name: "Me", pct: 100 }] };
+    editing = false; commit("Loan details saved.");
+  };
+  ["sOnce", "sMonthly"].forEach(id => $(id).addEventListener("input", () => render()));
+  $("schMore").onclick = () => { yearly = !yearly; render(); };
+  $("resetBtn").onclick = () => { const b = $("resetBtn"); if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to delete this loan everywhere"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "Reset this loan"; }, 5000); return; }
+    L = null; try { localStorage.removeItem(LS); } catch(e){} CLOUD.remove(); render(); };
+  $("blankBtn").onclick = () => { L = BLANK(); editing = true; commit("Fill in your loan details to get started."); };
+  $("importBtn").onclick = () => { if (!pending) return; L = Object.assign(BLANK(), pending); (L.disb || []).forEach(d => d.id = d.id || uid()); (L.pays || []).forEach(p => p.id = p.id || uid());
+    pending = null; commit(CLOUD.user ? "Loan loaded and saved to your account." : "Loan loaded on this device. Sign in to sync it."); };
+
+  // ---------- cloud (Firebase: Google sign-in, users/{uid}/loans/main) ----------
+  var CLOUD = { user: null, save(){}, remove(){} };
+  (function(){
+    const fb = window.firebase; if (!fb) { setSync(false, "Offline · saved on this device"); return; }
+    fb.initializeApp({ apiKey: "AIzaSyBGHYIOoxTrhrLs4ztttDgYJKQdy0Xf2A0", authDomain: "iphone-18-fund.firebaseapp.com", projectId: "iphone-18-fund",
+      storageBucket: "iphone-18-fund.firebasestorage.app", messagingSenderId: "286858746328", appId: "1:286858746328:web:0731d0af8207631530faad" });
+    const auth = fb.auth(), fs = fb.firestore(); let unsub = null, timer = null, applying = false;
+    const ref = () => fs.collection("users").doc(CLOUD.user.uid).collection("loans").doc("main");
+    CLOUD.save = () => { if (!CLOUD.user || applying || !L) return; clearTimeout(timer); timer = setTimeout(() => ref().set(JSON.parse(JSON.stringify(L))).catch(e => toast("Couldn't sync: " + e.code)), 400); };
+    CLOUD.remove = () => { if (CLOUD.user) ref().delete().catch(() => {}); };
+    $("gSign").hidden = false;
+    $("gSign").onclick = async () => { const p = new fb.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
+      try { await auth.signInWithPopup(p); } catch(e){ if (/popup|operation-not-supported/.test(e.code || "")) auth.signInWithRedirect(p); else toast("Sign-in didn't complete: " + (e.code || e.message)); } };
+    $("gOut").onclick = () => auth.signOut();
+    auth.getRedirectResult().catch(() => {});
+    auth.onAuthStateChanged(async u => {
+      if (unsub) { unsub(); unsub = null; } CLOUD.user = u; $("gSign").hidden = !!u; $("gOut").hidden = !u;
+      if (!u) { setSync(false, "Saved on this device · sign in to sync"); return; }
+      setSync(true, "Syncing…");
+      try { const s = await ref().get(); if (!s.exists && L) await ref().set(JSON.parse(JSON.stringify(L))); }
+      catch(e){ setSync(false, "Sync error · saved on this device"); return; }
+      unsub = ref().onSnapshot(s => {
+        if (s.metadata.hasPendingWrites) return;
+        if (s.exists) { applying = true; L = s.data(); lsSave(); applying = false; render(); }
+        else if (!s.metadata.fromCache && !pending && L) { /* deleted elsewhere */ L = null; try { localStorage.removeItem(LS); } catch(e){} render(); }
+        setSync(true, "Synced · " + (u.email || "Google"));
+        if (pending) { $("importBtn").hidden = false; $("setupHint").textContent = "A private loan setup link was opened — tap below to load it."; }
+      }, () => setSync(false, "Sync paused · saved on this device"));
+    });
+  })();
+
+  // ---------- boot ----------
+  L = lsLoad();
+  if (pending) { $("importBtn").hidden = false; $("setupHint").innerHTML = L ? "You opened a setup link, but a loan already exists here. Loading it will <b>replace</b> the current one." : "Tap below to load the loan from your private setup link."; if (L) { $("setup").hidden = false; } }
+  render();
+  if (pending && L) { $("app").hidden = true; $("setup").hidden = false; $("blankBtn").textContent = "Keep current loan"; $("blankBtn").onclick = () => { pending = null; render(); }; }
+})();
+</script>
+</body>
+</html>
