@@ -380,6 +380,13 @@
   .mx{border:0;background:none;color:var(--muted);font-size:14px;cursor:pointer;padding:4px}
   .mtot{display:flex;justify-content:space-between;padding:10px 2px 0;font-weight:800;font-size:14px}
   .mnote{font-size:12px;color:var(--muted);margin-top:8px;text-align:center}
+  .mhead{display:flex;justify-content:flex-end;margin-top:14px} body.mro .mhead{display:none}
+  .mmodal{position:fixed;inset:0;z-index:80;background:rgba(2,8,16,.7);display:grid;place-items:center;padding:16px} .mmodal[hidden]{display:none}
+  .mmodal .card{width:min(560px,100%);max-height:88vh;overflow:auto;margin:0!important}
+  .mbar{margin:14px 0 0;padding:12px 14px;border-radius:16px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+  .mbar.req{background:rgba(255,190,80,.1);border:1px solid rgba(255,190,80,.4)} .mbar.ro{background:rgba(134,245,207,.08);border:1px solid rgba(134,245,207,.35)}
+  .askm{max-width:440px;margin:40px auto;text-align:center} .askm input{width:100%;margin:12px 0;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:12px;font:500 15px Sora,sans-serif}
+  body.mro .mform,body.mro .mx,body.mro .tabs,body.mro #gSign,body.mro #gOut,body.mro footer,body.mro .backup{display:none!important} body.mro .amt2{cursor:default}
   .mempty{color:var(--muted);font-size:13px;padding:8px 2px}
   .tabs button[data-v="ring"].on{background:linear-gradient(135deg,#fff3cf,#ffd77a);color:#3a2a06;box-shadow:0 6px 20px rgba(255,190,80,.3)}
   .view[hidden]{display:none!important}
@@ -634,6 +641,16 @@
     </div>
   </div>
   <div class="view" id="v-money" hidden>
+    <div class="mhead"><button class="btn-s" id="mAccBtn" hidden>🔐 Access</button></div>
+    <div class="mmodal" id="mAccModal" hidden><div class="card">
+      <h2>🔐 Who can view Money <button class="btn-s" id="mAccClose">Close</button></h2>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 12px">Send the request link to family. They type their name and tap <b>Request access</b>; you get a notification on your phone (same ntfy topic as the loan). Once approved they see this Money tab live, read-only, without signing in. Loan and Money access are separate.</p>
+      <button class="save" id="mAccLink" style="margin:0">Share request link</button>
+      <h2 style="margin-top:16px">Phone notifications</h2>
+      <div class="mrow"><b class="num" id="mAccTopic">…</b><button class="btn-s" id="mAccTopicCopy">Copy</button></div>
+      <h2 style="margin-top:16px">Waiting for approval</h2><div id="mAccReqs"></div>
+      <h2 style="margin-top:16px">Approved viewers</h2><div id="mAccViewers"></div>
+    </div></div>
     <datalist id="dl_bank"></datalist><datalist id="dl_sym"></datalist><datalist id="dl_mf"></datalist>
     <div class="msum" id="mSum"></div>
     <div class="mnote" id="mNote"></div>
@@ -1130,6 +1147,8 @@
 
 
   // ---------- money: bank, FD, stocks, mutual funds, SIP, EMI, daily spends ----------
+  let MASK = null; { const a = location.hash.match(/^#mask=([A-Za-z0-9]+)\.([A-Za-z0-9_-]+)$/); if (a) MASK = { owner: a[1], topic: a[2] }; }
+  let MAPPROVE = null; { const a = location.hash.match(/^#mapprove=([A-Za-z0-9]+)$/); if (a) MAPPROVE = a[1]; }
   const MK = LS + "_money";
   const MONEY_SECTIONS = [
     { key: "banks",  title: "🏦 Bank balances", fields: [["name", "Bank (pick or type)", "bank"], ["acct", "Account e.g. Savings"], ["amount", "Balance ₹", "n"]] },
@@ -1251,6 +1270,7 @@
     if (del) { const [k, id] = del.dataset.mdel.split(":");
       if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = "Delete?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕"; }, 2500); return; }
       MONEY[k] = (MONEY[k] || []).filter(x => x.id !== id); moneySave(); return; }
+    if (ed && document.body.classList.contains("mro")) return;
     if (ed) { const [k, id, f] = ed.dataset.medit.split(":"), x = (MONEY[k] || []).find(y => y.id === id); if (!x) return;
       const v = prompt((f === "qty" ? "Number of shares" : f === "units" ? "Number of units" : "New amount (₹)") + " for " + (x.name || "this entry") + ":", x[f] ?? ""); if (v === null) return;
       const n = +String(v).replace(/,/g, ""); if (!(n >= 0)) return; x[f] = n; moneySave(); }
@@ -1262,17 +1282,104 @@
     if (v === "loan") { const f = $("loanFrame"); if (!f.src) { f.src = "/Loan/"; f.onload = () => { try { const d = f.contentDocument, fit = () => { f.style.height = Math.max(600, d.documentElement.scrollHeight) + "px"; };
       fit(); new ResizeObserver(fit).observe(d.body); } catch(e){} }; } }
     document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
-    if (location.hash.slice(1) !== v) try { history.replaceState(null, "", "#" + v); } catch(e){ location.hash = v; }
+    if (!MASK && !MAPPROVE && location.hash.slice(1) !== v) try { history.replaceState(null, "", "#" + v); } catch(e){ location.hash = v; }
     if (v === "iphone") document.querySelectorAll("#v-iphone .reveal").forEach(e => { const r = e.getBoundingClientRect(); if (r.top < innerHeight) e.classList.add("in"); });
     window.scrollTo(0, 0); }
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showView(b.dataset.v));
-  addEventListener("hashchange", () => showView(location.hash.slice(1)));
-  showView(location.hash.slice(1));
+  addEventListener("hashchange", () => { if (!MASK) showView(location.hash.slice(1)); });
+  showView(/^#(mask|mapprove)=/.test(location.hash) ? "money" : location.hash.slice(1));
 
 
   // ---------- cloud sync (Firebase: Google sign-in + Firestore) ----------
+
+  // ---------- Money access: family asks, owner approves from phone, viewer sees Money live & read-only ----------
+  var MACCESS = (function(){
+    let fsr = null, user = null, topic = "", offR = null, offV = null, reqs = [], viewers = [];
+    const base = () => fsr.collection("users").doc(user.uid);
+    const askUrl = () => location.origin + location.pathname + "#mask=" + user.uid + "." + topic;
+    async function ensureTopic(){ const m = base().collection("meta").doc("access"), s = await m.get();
+      if (s.exists && s.data().topic) return s.data().topic;
+      const t = "loan-" + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+      await m.set({ topic: t }, { merge: true }); return t; }
+    const when = t => t && t.toDate ? t.toDate().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+    function paint(){
+      $("mAccReqs").innerHTML = reqs.length ? reqs.map(r => `<div class="mrow"><div><b>${esc(r.name)}</b><small>asked ${when(r.at)}</small></div><div class="r"><button class="btn-s" data-mappr="${r.id}">Approve</button><button class="btn-s" data-mdeny="${r.id}">Deny</button></div></div>`).join("") : `<div class="mempty">No requests right now.</div>`;
+      $("mAccViewers").innerHTML = viewers.length ? viewers.map(v => `<div class="mrow"><div><b>${esc(v.name)}</b><small>approved ${when(v.at)}</small></div><button class="btn-s" data-mrevoke="${v.id}">Remove</button></div>`).join("") : `<div class="mempty">Nobody yet.</div>`;
+      let bar = $("mReqBar");
+      if (reqs.length) { if (!bar) { bar = document.createElement("div"); bar.id = "mReqBar"; bar.className = "mbar req"; $("v-money").prepend(bar); }
+        const r = reqs.find(x => x.id === MAPPROVE) || reqs[0];
+        bar.innerHTML = `<span>🔔 <b>${esc(r.name)}</b> wants to view your Money tab${reqs.length > 1 ? ` (+${reqs.length - 1} more)` : ""}.</span><span><button class="btn-s" data-mappr="${r.id}">Approve</button> <button class="btn-s" data-mdeny="${r.id}">Deny</button></span>`; }
+      else if (bar) bar.remove(); }
+    async function approve(id){ const r = reqs.find(x => x.id === id); if (!r) return;
+      await base().collection("moneyViewers").doc(id).set({ name: r.name, at: firebase.firestore.FieldValue.serverTimestamp() });
+      await base().collection("moneyRequests").doc(id).delete(); toast("✅", `Approved <b>${esc(r.name)}</b>. They can now see your Money tab.`); }
+    document.addEventListener("click", e => {
+      const a = e.target.closest("[data-mappr]"), d = e.target.closest("[data-mdeny]"), v = e.target.closest("[data-mrevoke]");
+      if (a) approve(a.dataset.mappr).catch(err => toast("⚠️", "Couldn't approve: " + (err.code || err.message)));
+      if (d) base().collection("moneyRequests").doc(d.dataset.mdeny).delete().then(() => toast("🚫", "Request denied."), () => {});
+      if (v) base().collection("moneyViewers").doc(v.dataset.mrevoke).delete().then(() => toast("🔒", "Access removed."), () => {}); });
+    $("mAccBtn").onclick = () => { $("mAccModal").hidden = false; paint(); };
+    $("mAccClose").onclick = () => { $("mAccModal").hidden = true; };
+    $("mAccModal").onclick = e => { if (e.target === $("mAccModal")) $("mAccModal").hidden = true; };
+    $("mAccTopicCopy").onclick = () => navigator.clipboard.writeText(topic).then(() => toast("📋", "Topic copied."), () => prompt("Topic:", topic));
+    $("mAccLink").onclick = async () => { const url = askUrl();
+      try { if (navigator.share) { await navigator.share({ title: "View my money summary", text: "Tap to request access", url }); return; } } catch(e){ if (e && e.name === "AbortError") return; }
+      try { await navigator.clipboard.writeText(url); toast("🔗", "Request link copied."); } catch(e){ prompt("Copy this link:", url); } };
+    return {
+      async start(fs, u){ fsr = fs; user = u; $("mAccBtn").hidden = false;
+        try { topic = await ensureTopic(); $("mAccTopic").textContent = topic; } catch(e){}
+        offR = base().collection("moneyRequests").onSnapshot(q => { reqs = q.docs.map(d => ({ id: d.id, ...d.data() })); paint(); }, () => {});
+        offV = base().collection("moneyViewers").onSnapshot(q => { viewers = q.docs.map(d => ({ id: d.id, ...d.data() })); paint(); }, () => {});
+        if (MAPPROVE) { showView("money"); $("mAccModal").hidden = false; try { history.replaceState(null, "", "#money"); } catch(e){} } },
+      stop(){ if (offR) offR(); if (offV) offV(); offR = offV = null; $("mAccBtn").hidden = true; }
+    };
+  })();
+
+  // viewer side (no Google sign-in): only runs for #mask= links
+  (function(){
+    if (!MASK) return;
+    document.body.classList.add("mro"); showView("money"); setSync(false, "Read-only · asking for access");
+    const fb = window.firebase; if (!fb) return;
+    try { fb.initializeApp({ apiKey: "AIzaSyBGHYIOoxTrhrLs4ztttDgYJKQdy0Xf2A0", authDomain: "iphone-18-fund.firebaseapp.com", projectId: "iphone-18-fund",
+      storageBucket: "iphone-18-fund.firebasestorage.app", messagingSenderId: "286858746328", appId: "1:286858746328:web:0731d0af8207631530faad" }); } catch(e){}
+    const auth = fb.auth(), fs = fb.firestore(), own = fs.collection("users").doc(MASK.owner);
+    MONEY = MONEY_BLANK(); renderMoney();
+    const grid = $("mGrid"), sum = $("mSum");
+    const box = document.createElement("div"); box.className = "card askm"; $("v-money").prepend(box);
+    const show = h => { box.hidden = false; box.innerHTML = h; grid.hidden = sum.hidden = true; };
+    let off = null;
+    function live(){ box.hidden = true; grid.hidden = sum.hidden = false; if (off) return;
+      const bar = document.createElement("div"); bar.className = "mbar ro"; bar.innerHTML = "👁️ <b>Read-only view</b> · updates live when the owner makes changes."; $("v-money").prepend(bar);
+      loadPrices(true);
+      off = own.collection("settings").doc("money").onSnapshot(s => { MONEY = Object.assign(MONEY_BLANK(), s.exists ? s.data() : {}); renderMoney(); setSync(true, "Live · read-only"); },
+        () => { off = null; bar.remove(); ask("Your access was removed. You can ask again."); }); }
+    function ask(note){ show(`<div style="font-size:44px">🔐</div><h2 style="justify-content:center">Ask to view this money summary</h2>
+      <p style="color:var(--muted);font-size:14px">${note || "The owner gets a notification on their phone. Once they approve, you'll see it here, read-only."}</p>
+      <input id="maskName" maxlength="40" placeholder="Your name" autocomplete="name"><button class="save" id="maskGo" style="margin:0">Request access</button>`);
+      $("maskGo").onclick = send; }
+    async function send(){ const name = ($("maskName").value || "").trim(); if (!name) { toast("✍️", "Type your name first."); return; }
+      $("maskGo").disabled = true;
+      try { const u = auth.currentUser || (await auth.signInAnonymously()).user;
+        await own.collection("moneyRequests").doc(u.uid).set({ name, at: fb.firestore.FieldValue.serverTimestamp() });
+        const url = location.origin + location.pathname + "#mapprove=" + u.uid;
+        fetch("https://ntfy.sh/" + MASK.topic, { method: "POST", body: name + " wants to view your Money tab. Tap to approve.",
+          headers: { Title: "Money access request", Priority: "high", Tags: "moneybag", Click: url, Actions: "view, Approve, " + url } }).catch(() => {});
+        wait(u, name); }
+      catch(e){ $("maskGo").disabled = false; toast("⚠️", "Couldn't send the request: " + (e.code || e.message)); } }
+    function wait(u, name){ show(`<div style="font-size:44px">⏳</div><h2 style="justify-content:center">Waiting for approval</h2>
+      <p style="color:var(--muted);font-size:14px">Request sent${name ? " as <b>" + esc(name) + "</b>" : ""}. Keep this page open — it opens by itself once approved.</p>`);
+      const offV = own.collection("moneyViewers").doc(u.uid).onSnapshot(s => { if (s.exists) { offV(); offQ(); live(); } }, () => {});
+      const offQ = own.collection("moneyRequests").doc(u.uid).onSnapshot(s => { if (!s.exists && !s.metadata.fromCache) setTimeout(async () => {
+        const v = await own.collection("moneyViewers").doc(u.uid).get().catch(() => null); if (!v || !v.exists) { offV(); offQ(); ask("Your request wasn't approved. You can ask again."); } }, 1500); }, () => {}); }
+    show(`<p style="color:var(--muted)">Checking…</p>`);
+    auth.onAuthStateChanged(async u => { if (!u) { ask(); return; }
+      try { const v = await own.collection("moneyViewers").doc(u.uid).get(); if (v.exists) { live(); return; }
+        const r = await own.collection("moneyRequests").doc(u.uid).get(); if (r.exists) { wait(u, r.data().name); return; } } catch(e){}
+      ask(); });
+  })();
   var CLOUD = { user: null, putDeposit(){}, delDeposit(){}, putSetting(){} };
   (function cloud(){
+    if (MASK) return;
     const fb = window.firebase; if (!fb) { return; }
     try {
       fb.initializeApp({ apiKey: "AIzaSyBGHYIOoxTrhrLs4ztttDgYJKQdy0Xf2A0", authDomain: "iphone-18-fund.firebaseapp.com",
@@ -1298,7 +1405,7 @@
     auth.getRedirectResult().catch(() => {});
 
     auth.onAuthStateChanged(async u => {
-      unsubs.forEach(f => f()); unsubs = []; CLOUD.user = u;
+      unsubs.forEach(f => f()); unsubs = []; CLOUD.user = u; if (u && !u.isAnonymous) MACCESS.start(fs, u); else MACCESS.stop();
       signBtn.hidden = !!u; outBtn.hidden = !u;
       if (!u) { setSync(false, "Saved on this device · sign in to sync"); return; }
       setSync(true, "Syncing…");
