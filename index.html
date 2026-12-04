@@ -359,6 +359,10 @@
   .tabs{display:flex;gap:6px;width:max-content;max-width:100%;margin:16px auto 0;padding:5px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
   .tabs button{border:0;background:none;color:var(--muted);font:700 14px Sora,sans-serif;padding:10px 22px;border-radius:999px;cursor:pointer;transition:.2s}
   .tabs button.on{background:linear-gradient(135deg,#f0faff,#8fd0ff);color:#04203a;box-shadow:0 6px 20px rgba(79,163,224,.35)}
+  .tabs button[data-v="loan"].on{background:linear-gradient(135deg,#e7fff6,#5fe0c0);color:#06231c;box-shadow:0 6px 20px rgba(95,224,192,.3)}
+  .loanwrap{margin-top:16px;border-radius:22px;overflow:hidden;border:1px solid var(--line);background:#f6f7f4}
+  .loanwrap iframe{display:block;width:100%;height:80vh;border:0;background:#f6f7f4}
+  .loanopen{display:block;text-align:center;margin:10px 0 0;font-size:13px;color:var(--muted)} .loanopen a{color:#8fd0ff}
   .tabs button[data-v="ring"].on{background:linear-gradient(135deg,#fff3cf,#ffd77a);color:#3a2a06;box-shadow:0 6px 20px rgba(255,190,80,.3)}
   .view[hidden]{display:none!important}
   #v-ring{max-width:900px;margin:0 auto}
@@ -418,6 +422,7 @@
   <nav class="tabs" role="tablist">
     <button role="tab" data-v="iphone" class="on">📱 iPhone</button>
     <button role="tab" data-v="ring">💍 Ring</button>
+    <button role="tab" data-v="loan">🏠 Loan</button>
   </nav>
   <div class="view" id="v-iphone">
 
@@ -608,6 +613,10 @@
       </div>
       <div class="rg-note" id="rgNote"></div>
     </div>
+  </div>
+  <div class="view" id="v-loan" hidden>
+    <div class="loanwrap"><iframe id="loanFrame" title="Home loan tracker" loading="lazy"></iframe></div>
+    <div class="loanopen"><a href="/Loan/" target="_blank" rel="noopener">Open the loan tracker in its own page ↗</a></div>
   </div>
   <footer>Target: a fixed ₹1,32,000 for the iPhone 18 Pro Max (256 GB, Glacier Blue).</footer>
 </div>
@@ -1095,8 +1104,10 @@
 
 
   // ---------- tabs ----------
-  function showView(v){ v = v === "ring" ? "ring" : "iphone";
-    $("v-iphone").hidden = v !== "iphone"; $("v-ring").hidden = v !== "ring";
+  function showView(v){ v = v === "ring" || v === "loan" ? v : "iphone";
+    $("v-iphone").hidden = v !== "iphone"; $("v-ring").hidden = v !== "ring"; $("v-loan").hidden = v !== "loan"; { const ft = document.querySelector("footer"); if (ft) ft.hidden = v !== "iphone"; }
+    if (v === "loan") { const f = $("loanFrame"); if (!f.src) { f.src = "/Loan/"; f.onload = () => { try { const d = f.contentDocument, fit = () => { f.style.height = Math.max(600, d.documentElement.scrollHeight) + "px"; };
+      fit(); new ResizeObserver(fit).observe(d.body); } catch(e){} }; } }
     document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
     if (location.hash.slice(1) !== v) try { history.replaceState(null, "", "#" + v); } catch(e){ location.hash = v; }
     if (v === "iphone") document.querySelectorAll("#v-iphone .reveal").forEach(e => { const r = e.getBoundingClientRect(); if (r.top < innerHeight) e.classList.add("in"); });
