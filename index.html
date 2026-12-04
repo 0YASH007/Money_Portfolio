@@ -380,6 +380,7 @@
   .mx{border:0;background:none;color:var(--muted);font-size:14px;cursor:pointer;padding:4px}
   .mtot{display:flex;justify-content:space-between;padding:10px 2px 0;font-weight:800;font-size:14px}
   .mform{align-items:flex-end} .mform>button{height:42px}
+  .mbar2{height:8px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:6px;overflow:hidden;max-width:320px} .mbar2 i{display:block;height:100%;background:linear-gradient(90deg,#8fd0ff,#86f5cf)}
   .mup{position:relative;overflow:hidden;cursor:pointer} .mup input{position:absolute;inset:0;opacity:0;cursor:pointer}
   body.mro .mup{display:none}
   .mimp table{width:100%;border-collapse:collapse;font-size:13px} .mimp td,.mimp th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right} .mimp td:first-child,.mimp th:first-child{text-align:left}
@@ -1233,6 +1234,15 @@
       <div><div class="k">Monthly SIP + EMI · your part</div><div class="v num">${inr(sip + emi)}</div><div class="s">SIP ${inr(sip)} · EMI ${inr(emi)}${emiFull > emi ? ` <span title="Full EMI incl. others' share">(full ${inr(emiFull)})</span>` : ""}</div></div>
       <div><div class="k">Spent this month</div><div class="v num">${inr(spMonth)}</div><div class="s">Today ${inr(spToday)}</div></div>`;
     $("mNote").textContent = [PX.st ? "Share prices: NSE close of " + mDate(PX.st.date) : "", PX.mf ? "MF NAV: as of " + mDate(PX.mf.date) : ""].filter(Boolean).join(" · ");
+    let LSUM = null; try { LSUM = JSON.parse(localStorage.getItem("homeloan_summary") || "null"); } catch(e){}
+    const loanCard = LSUM && !document.body.classList.contains("mro") ? (() => { const L2 = LSUM, H = L2.house, rp = L2.sanctioned ? Math.min(100, L2.repaid / L2.sanctioned * 100) : 0;
+      const nd = L2.nextDate ? new Date(L2.nextDate + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "";
+      return `<div class="card"><h2>🏠 Home loan & house targets <a class="btn-s" href="#loan" style="text-decoration:none">Open Loan ↗</a></h2>
+        <div class="mrow"><div><b>Loan outstanding</b><small>${inr(L2.repaid)} of ${inr(L2.sanctioned)} repaid (${rp.toFixed(1)}%)${L2.loanFree ? " · loan-free by " + L2.loanFree : ""}</small></div><div class="r"><span class="num" style="font-weight:800">${inr(L2.outstanding)}</span></div></div>
+        ${nd ? `<div class="mrow"><div><b>Next payment</b><small>${L2.nextIsEmi ? "EMI" : "Pre-EMI interest (estimate)"} · ${nd}</small></div><div class="r"><span class="num">${inr(L2.nextAmt)}</span></div></div>` : ""}
+        ${H ? `<div class="mrow"><div><b>House cost target</b><small>${inr(H.paid)} of ${inr(H.totalCost)} paid (${(H.paid / H.totalCost * 100).toFixed(1)}%)</small><div class="mbar2"><i style="width:${Math.min(100, H.paid / H.totalCost * 100)}%"></i></div></div><div class="r"><span class="num">${inr(H.left)} left</span></div></div>
+        <div class="mrow"><div><b>Own funds still needed</b><small>after the bank releases ${inr(H.loanLeft)} more</small></div><div class="r"><span class="num up" style="font-weight:800">${inr(H.ownNeeded)}</span></div></div>` : ""}
+        <div class="mempty">Updated ${new Date(L2.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · open the Loan tab to refresh</div></div>`; })() : "";
     $("mGrid").innerHTML = MONEY_SECTIONS.map(sec => {
       let rows = [...(M[sec.key] || [])];
       if (sec.key === "spends") rows.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id.localeCompare(a.id)), rows = rows.slice(0, 40);
@@ -1269,7 +1279,7 @@
         ${rows.length ? `<div class="mtot"><span>${sec.key === "spends" ? "This month" : (sec.key === "sips" || sec.key === "emis") ? "Total per month" : "Total"}</span><span class="num">${inr(tot)}</span></div>` : ""}
         ${sec.key === "emis" && rows.length && myEmi < tot ? `<div class="mtot" style="font-weight:600;padding-top:4px"><span>Your part per month</span><span class="num up">${inr(myEmi)}</span></div>` : ""}
         ${sec.key === "fds" && rows.some(x => fdCalc(x)) ? `<div class="mtot" style="font-weight:600;padding-top:4px"><span>Total interest at maturity</span><span class="num up">${inr(rows.reduce((a, x) => a + ((fdCalc(x) || {}).total || 0), 0))}</span></div>` : ""}
-      </div>`; }).join("");
+      </div>`; }).join("").replace('<div class="card"><h2>🏷️ EMIs', loanCard + '<div class="card"><h2>🏷️ EMIs');
   }
   document.addEventListener("click", e => {
     const add = e.target.closest("[data-madd]"), del = e.target.closest("[data-mdel]"), ed = e.target.closest("[data-medit]");
@@ -1298,6 +1308,7 @@
   renderMoney();
   // ---------- tabs ----------
   function showView(v){ v = ["ring", "loan", "money"].includes(v) ? v : "iphone"; $("v-money").hidden = v !== "money"; if (v === "money") { renderMoney(); loadPrices(true); }
+    if (v === "loan") setTimeout(() => { try { renderMoney(); } catch(e){} }, 4000);
     $("v-iphone").hidden = v !== "iphone"; $("v-ring").hidden = v !== "ring"; $("v-loan").hidden = v !== "loan"; { const ft = document.querySelector("footer"); if (ft) ft.hidden = v !== "iphone"; }
     if (v === "loan") { const f = $("loanFrame"); if (!f.src) { f.src = "/Loan/"; f.onload = () => { try { const d = f.contentDocument, fit = () => { f.style.height = Math.max(600, d.documentElement.scrollHeight) + "px"; };
       fit(); new ResizeObserver(fit).observe(d.body); } catch(e){} }; } }
