@@ -1204,7 +1204,8 @@
     return { n, done, left: n - done, pct: done / n * 100, target: amt * n, paid: amt * done, end, started: st <= now, startsIn }; }
   const myPart = x => { const sh = x.share === "" || x.share == null ? 100 : Math.min(100, Math.max(0, +x.share)); return (+x.amount || 0) * sh / 100; };
   const liveFresh = () => { if (!PX.live || !PX.live.t) return false; const ld = new Date(PX.live.t * 1000).toLocaleDateString("en-CA", { timeZone: IST }); return !PX.st || ld >= PX.st.date; };
-  const stLive = sym => liveFresh() && PX.live.p[sym] ? PX.live.p[sym] : null;
+  const stLive = sym => { if (!liveFresh() || !PX.live.p[sym]) return null; const l = PX.live.p[sym];
+    if (l[2]) { const d = new Date(l[2] * 1000).toLocaleDateString("en-CA", { timeZone: IST }); if (PX.st && d < PX.st.date) return null; } return l; };
   const stPrice = sym => { const l = stLive(sym); return l ? +l[0] : PX.st && PX.st.p[sym] ? +PX.st.p[sym] : 0; };
   const stDay = (sym, qty) => { const l = stLive(sym); return l && +l[1] ? (l[0] - l[1]) * (+qty || 0) : null; };
   const liveTime = () => new Date(PX.live.t * 1000).toLocaleString("en-IN", { timeZone: IST, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });

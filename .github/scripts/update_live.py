@@ -54,8 +54,9 @@ def one(sym):
             j = json.loads(yget(f"https://{host}.finance.yahoo.com/v8/finance/chart/{q}?interval=5m&range=1d"))
             m = j["chart"]["result"][0]["meta"]
             p, pc, t = float(m["regularMarketPrice"]), float(m.get("chartPreviousClose") or m.get("previousClose") or 0), int(m.get("regularMarketTime") or 0)
-            if p > 0:
+            if p > 0 and t > time.time() - 4 * 86400:   # skip stale quotes (e.g. symbols Yahoo stopped updating)
                 return sym, [round(p, 2), round(pc, 2), t]
+            return sym, None
         except Exception as e:
             if len(ERRS) < 5: ERRS.append(f"{sym}: {e}")
             time.sleep(1.0)
