@@ -396,6 +396,8 @@
   .medf input[readonly]{opacity:.6}
   body.mro [data-medrow]{display:none}
   .mcount{display:inline-block;min-width:22px;padding:1px 7px;margin-left:6px;border-radius:999px;background:rgba(143,208,255,.15);color:#cfe9ff;font-size:11px;letter-spacing:0;text-align:center;vertical-align:1px}
+  .mh{display:flex;gap:6px;align-items:center} .mclr{background:rgba(255,154,166,.08)!important;border-color:rgba(255,154,166,.35)!important;color:#ffb3bd!important}
+  .mclr.armed{background:rgba(255,154,166,.25)!important;color:#fff!important} body.mro .mclr{display:none}
   .mup{position:relative;overflow:hidden;cursor:pointer} .mup input{position:absolute;inset:0;opacity:0;cursor:pointer}
   body.mro .mup{display:none}
   .mimp table{width:100%;border-collapse:collapse;font-size:13px} .mimp td,.mimp th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right} .mimp td:first-child,.mimp th:first-child{text-align:left}
@@ -1346,7 +1348,8 @@
       const myEmi = sec.key === "emis" ? (M.emis || []).reduce((a, x) => a + myPart(x), 0) : 0;
       const up = sec.key === "stocks" || sec.key === "mfs" ? `<span class="btn-s mup">⬆ Upload file<input type="file" accept=".csv,.xlsx,.xls" data-mup="${sec.key}" aria-label="Upload portfolio file"></span>` : "";
       const cnt = allCount ? ` <span class="mcount">${allCount}</span>` : "";
-      return `<div class="card"><h2><span>${sec.title}${cnt}</span>${up}</h2>
+      const clr = allCount ? `<button class="btn-s mclr" data-mclear="${sec.key}" title="Remove every entry in this section">🗑 Clear all</button>` : "";
+      return `<div class="card"><h2><span>${sec.title}${cnt}</span><span class="mh">${clr}${up}</span></h2>
         <div class="mform" data-msec="${sec.key}">${inputs}<button class="btn-s" data-madd="${sec.key}">+ Add</button></div>
         ${sec.key === "fds" ? `<div class="mhint">Start date = the day you opened the FD · Maturity date = the day it ends and pays out (both are on your FD receipt).</div>` : ""}
         ${LISTED.includes(sec.key) && allCount > 1 ? `<div class="mtools"><input data-msearch="${sec.key}" placeholder="🔎 Search ${sec.key === "banks" ? "banks" : sec.key === "stocks" ? "shares" : "funds"}…" value="${esc((MUI[sec.key] || {}).q || "")}">
@@ -1412,6 +1415,16 @@
 
 
 
+
+  // ---------- clear a whole section (tap twice, with undo) ----------
+  let MUNDO = null;
+  document.addEventListener("click", e => { const b = e.target.closest("[data-mclear]"); if (!b || document.body.classList.contains("mro")) return;
+    const k = b.dataset.mclear, sec = MONEY_SECTIONS.find(x => x.key === k), n = (MONEY[k] || []).length; if (!n) return;
+    if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.classList.add("armed"); b.textContent = `Delete all ${n}?`;
+      setTimeout(() => { if (b.isConnected) { b.dataset.armed = ""; b.classList.remove("armed"); b.textContent = "🗑 Clear all"; } }, 3000); return; }
+    MUNDO = { k, items: MONEY[k] }; MONEY[k] = []; moneySave();
+    toast("🗑", `Removed all <b>${n}</b> from ${esc(sec.title.replace(/^\S+\s/, ""))}. <button class="btn-s" id="mUndo" style="margin-left:6px">Undo</button>`);
+    setTimeout(() => { const u = $("mUndo"); if (u) u.onclick = () => { if (!MUNDO) return; MONEY[MUNDO.k] = MUNDO.items; MUNDO = null; moneySave(); toast("↩️", "Restored."); }; }, 0); });
   // ---------- edit any entry ----------
   let MED = null;
   document.addEventListener("click", e => { const b = e.target.closest("[data-medrow]"); if (!b || document.body.classList.contains("mro")) return;
