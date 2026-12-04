@@ -380,6 +380,10 @@
   .mx{border:0;background:none;color:var(--muted);font-size:14px;cursor:pointer;padding:4px}
   .mtot{display:flex;justify-content:space-between;padding:10px 2px 0;font-weight:800;font-size:14px}
   .mform{align-items:flex-end} .mform>button{height:42px}
+  .mup{position:relative;overflow:hidden;cursor:pointer} .mup input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  body.mro .mup{display:none}
+  .mimp table{width:100%;border-collapse:collapse;font-size:13px} .mimp td,.mimp th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right} .mimp td:first-child,.mimp th:first-child{text-align:left}
+  .mimp .bad{color:#ff9aa6} .mimp label{display:flex;gap:8px;align-items:center;font-size:13px;margin:10px 0;color:var(--muted)}
   .mhint{font-size:12px;color:var(--muted);margin:-4px 0 8px}
   .mlab{display:flex;flex-direction:column;gap:3px;flex:0 1 150px;font-size:11px;color:var(--muted);letter-spacing:.04em} .mlab input{flex:none!important;width:100%}
   .mnote{font-size:12px;color:var(--muted);margin-top:8px;text-align:center}
@@ -653,6 +657,12 @@
       <div class="mrow"><b class="num" id="mAccTopic">…</b><button class="btn-s" id="mAccTopicCopy">Copy</button></div>
       <h2 style="margin-top:16px">Waiting for approval</h2><div id="mAccReqs"></div>
       <h2 style="margin-top:16px">Approved viewers</h2><div id="mAccViewers"></div>
+    </div></div>
+    <div class="mmodal" id="mImpModal" hidden><div class="card mimp">
+      <h2 id="mImpTitle">Import <button class="btn-s" id="mImpClose">Cancel</button></h2>
+      <div id="mImpBody"></div>
+      <label><input type="checkbox" id="mImpReplace"> Replace my current list with this file (otherwise holdings are added; same holding is updated)</label>
+      <button class="save" id="mImpGo" style="margin:0">Import</button>
     </div></div>
     <datalist id="dl_bank"></datalist><datalist id="dl_sym"></datalist><datalist id="dl_mf"></datalist>
     <div class="msum" id="mSum"></div>
@@ -1246,7 +1256,8 @@
         const nm = sec.key === "spends" ? (x.name || "Spend") : x.name;
         return `<div><b>${esc(nm)}</b>${sub ? `<small>${sub}</small>` : ""}</div><div class="r"><span class="amt2 num" data-medit="${sec.key}:${x.id}:amount" title="Tap to update">${inr(+x.amount || 0)}</span>`; };
       const tot = sec.key === "spends" ? spMonth : (M[sec.key] || []).reduce((a, x) => a + itemValue(sec.key, x), 0);
-      return `<div class="card"><h2>${sec.title}</h2>
+      const up = sec.key === "stocks" || sec.key === "mfs" ? `<span class="btn-s mup">⬆ Upload file<input type="file" accept=".csv,.xlsx,.xls" data-mup="${sec.key}" aria-label="Upload portfolio file"></span>` : "";
+      return `<div class="card"><h2>${sec.title}${up}</h2>
         <div class="mform" data-msec="${sec.key}">${inputs}<button class="btn-s" data-madd="${sec.key}">+ Add</button></div>
         ${sec.key === "fds" ? `<div class="mhint">Start date = the day you opened the FD · Maturity date = the day it ends and pays out (both are on your FD receipt).</div>` : ""}
         ${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
@@ -1296,6 +1307,79 @@
 
   // ---------- cloud sync (Firebase: Google sign-in + Firestore) ----------
 
+
+  // ---------- portfolio upload (CSV / Excel from Zerodha, Groww, Upstox, Coin, CAMS, KFintech…) ----------
+  let IMP = null;
+  function loadXLSX(){ return window.XLSX ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement("script");
+    sc.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"; sc.onload = ok; sc.onerror = () => no(new Error("Couldn't load the Excel reader")); document.head.appendChild(sc); }); }
+  async function fileRows(file){
+    if (/\.csv$/i.test(file.name)) { const t = await file.text(); return parseCSV(t); }
+    await loadXLSX(); const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+    let best = []; for (const n of wb.SheetNames) { const r = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: "" }); if (r.length > best.length) best = r; } return best; }
+  function parseCSV(t){ const rows = []; let row = [], cur = "", q = false;
+    for (let i = 0; i < t.length; i++) { const c = t[i];
+      if (q) { if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+      else if (c === '"') q = true; else if (c === ",") { row.push(cur); cur = ""; } else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; } else cur += c; }
+    if (cur || row.length) { row.push(cur); rows.push(row); } return rows; }
+  const normH = h => String(h || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const numv = v => { if (typeof v === "number") return v; const n = parseFloat(String(v || "").replace(/[₹,\s]/g, "")); return isFinite(n) ? n : 0; };
+  const COLS = {
+    name: ["instrument", "symbol", "trading symbol", "tradingsymbol", "stock symbol", "scrip", "scrip name", "stock name", "stock", "company", "company name", "security", "security name", "scheme name", "scheme", "fund", "fund name", "mutual fund", "name"],
+    isin: ["isin", "isin code"],
+    qty: ["qty", "quantity", "qty available", "available qty", "total quantity", "shares", "no of shares", "units", "balance units", "closing balance units", "unit balance", "current units"],
+    avg: ["avg cost", "avg price", "average price", "average buy price", "avg buy price", "buy avg", "buy average", "average cost", "avg nav", "average nav", "purchase nav", "cost price"],
+    inv: ["invested", "invested value", "investment", "investment value", "invested amount", "amount invested", "buy value", "cost value", "total cost", "purchase value", "cost"] };
+  function findHeader(rows){
+    for (let i = 0; i < Math.min(rows.length, 40); i++) { const h = rows[i].map(normH), has = k => COLS[k].findIndex(c => h.includes(c));
+      const idx = k => { for (const c of COLS[k]) { const j = h.indexOf(c); if (j >= 0) return j; } return -1; };
+      if (idx("qty") >= 0 && (idx("name") >= 0 || idx("isin") >= 0)) return { at: i, name: idx("name"), isin: idx("isin"), qty: idx("qty"), avg: idx("avg"), inv: idx("inv") }; }
+    return null; }
+  const tok = s => String(s || "").toLowerCase().replace(/\b(ltd|limited|the|plan|option|fund|scheme|growth|direct|regular|india|of|and|&)\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+  async function matchStock(name, isin){
+    if (isin && PX.st && PX.st.i && PX.st.i[isin]) return PX.st.i[isin];
+    const up = String(name || "").toUpperCase().replace(/-(EQ|BE|BZ)$/, "").trim(); if (PX.st && PX.st.p[up]) return up;
+    if (!PX.st) return ""; const want = tok(name); if (!want.length) return ""; let best = "", score = 0; const n = PX.st.n || {};
+    for (const sym in n) { const have = tok(n[sym]); const hit = want.filter(w => have.includes(w)).length; const sc = hit / Math.max(want.length, have.length); if (sc > score) { score = sc; best = sym; } }
+    return score >= .6 ? best : ""; }
+  let MFISIN = null;
+  async function matchFund(name, isin){
+    if (isin) { if (!MFISIN) { try { MFISIN = await getJSON("mfisin.json?t=" + Math.floor(Date.now() / 6e5)); } catch(e){ MFISIN = {}; } }
+      if (MFISIN[isin]) return MFISIN[isin]; }
+    if (!PX.mf) return 0; const want = tok(name); if (!want.length) return 0;
+    const isDirect = /direct/i.test(name), isGrowth = !/idcw|dividend/i.test(name); let best = 0, score = 0;
+    for (const r of PX.mf.s) { const nm = r[1]; if (/direct/i.test(nm) !== isDirect) continue; if (isGrowth && /idcw|dividend|bonus/i.test(nm)) continue;
+      const have = tok(nm); const hit = want.filter(w => have.includes(w)).length; const sc = hit / Math.max(want.length, have.length); if (sc > score) { score = sc; best = r[0]; } }
+    return score >= .6 ? best : 0; }
+  document.addEventListener("change", async e => {
+    const inp = e.target.closest("[data-mup]"); if (!inp || !inp.files[0]) return; const k = inp.dataset.mup, file = inp.files[0]; inp.value = "";
+    toast("⏳", "Reading <b>" + esc(file.name) + "</b>…");
+    try { await loadPrices(); const rows = await fileRows(file), h = findHeader(rows);
+      if (!h) { toast("⚠️", "Couldn't find Name/Symbol and Quantity/Units columns in this file. Export your <b>holdings</b> as CSV or Excel and try again."); return; }
+      const items = [];
+      for (const r of rows.slice(h.at + 1)) { const name = h.name >= 0 ? String(r[h.name] || "").trim() : "", isin = h.isin >= 0 ? String(r[h.isin] || "").trim().toUpperCase() : "";
+        const qty = numv(r[h.qty]); if (!(qty > 0) || (!name && !isin) || /^total/i.test(name)) continue;
+        const inv = h.inv >= 0 && numv(r[h.inv]) > 0 ? numv(r[h.inv]) : h.avg >= 0 && numv(r[h.avg]) > 0 ? Math.round(numv(r[h.avg]) * qty * 100) / 100 : 0;
+        if (k === "stocks") { const sym = await matchStock(name, isin); items.push({ raw: name || isin, sym, qty, invested: inv }); }
+        else { const code = await matchFund(name, isin), row = code ? mfRow(code) : null; items.push({ raw: name || isin, code, fname: row ? row[1] : "", units: qty, invested: inv }); } }
+      if (!items.length) { toast("⚠️", "No holdings with a quantity were found in this file."); return; }
+      IMP = { k, items }; showImport(); }
+    catch(err){ toast("⚠️", "Couldn't read that file: " + esc(err.message || err)); } });
+  function showImport(){ const { k, items } = IMP, ok = items.filter(x => k === "stocks" ? x.sym : x.code);
+    $("mImpTitle").firstChild.textContent = (k === "stocks" ? "Import shares" : "Import mutual funds") + " ";
+    $("mImpBody").innerHTML = `<p style="font-size:13px;color:var(--muted);margin:0 0 8px">Found <b>${items.length}</b> holdings · <b>${ok.length}</b> matched to live prices${items.length - ok.length ? ` · <span class="bad">${items.length - ok.length} not matched (skipped)</span>` : ""}.</p>
+      <table><thead><tr><th>${k === "stocks" ? "Share" : "Fund"}</th><th>${k === "stocks" ? "Qty" : "Units"}</th><th>Value now</th></tr></thead><tbody>` +
+      items.map(x => { const v = k === "stocks" ? (x.sym ? stPrice(x.sym) * x.qty : 0) : (x.code && mfRow(x.code) ? mfRow(x.code)[2] * x.units : 0);
+        return `<tr><td>${k === "stocks" ? (x.sym ? `<b>${esc(x.sym)}</b>` : `<span class="bad">✗ ${esc(x.raw)}</span>`) : (x.code ? esc(x.fname) : `<span class="bad">✗ ${esc(x.raw)}</span>`)}</td><td class="num">${(k === "stocks" ? x.qty : x.units).toLocaleString("en-IN", { maximumFractionDigits: 3 })}</td><td class="num">${v ? inr(v) : "—"}</td></tr>`; }).join("") + "</tbody></table>";
+    $("mImpGo").textContent = `Import ${ok.length} holding${ok.length === 1 ? "" : "s"}`; $("mImpGo").disabled = !ok.length; $("mImpReplace").checked = false; $("mImpModal").hidden = false; }
+  $("mImpClose").onclick = () => { $("mImpModal").hidden = true; IMP = null; };
+  $("mImpGo").onclick = () => { if (!IMP) return; const { k, items } = IMP, list = $("mImpReplace").checked ? [] : [...(MONEY[k] || [])]; let added = 0, updated = 0;
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    for (const x of items) { if (k === "stocks" && x.sym) { const ex = list.find(y => y.sym === x.sym);
+        if (ex) { ex.qty = x.qty; if (x.invested) ex.invested = x.invested; updated++; } else { list.push({ id: uid(), name: x.sym, sym: x.sym, qty: x.qty, invested: x.invested || "" }); added++; } }
+      if (k === "mfs" && x.code) { const ex = list.find(y => +y.code === +x.code);
+        if (ex) { ex.units = x.units; if (x.invested) ex.invested = x.invested; updated++; } else { list.push({ id: uid(), name: x.fname, code: x.code, units: x.units, invested: x.invested || "" }); added++; } } }
+    MONEY[k] = list; moneySave(); $("mImpModal").hidden = true; IMP = null;
+    toast("✅", `Imported: <b>${added}</b> added${updated ? `, <b>${updated}</b> updated` : ""}.`); };
   // ---------- Money access: family asks, owner approves from phone, viewer sees Money live & read-only ----------
   var MACCESS = (function(){
     let fsr = null, user = null, topic = "", offR = null, offV = null, reqs = [], viewers = [];
