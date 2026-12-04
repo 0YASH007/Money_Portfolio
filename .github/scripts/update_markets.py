@@ -80,6 +80,8 @@ for url in ("https://portal.amfiindia.com/spages/NAVAll.txt", "https://www.amfii
             schemes.append([int(code), name[:90], navf, dt])
             latest = max(latest, iso)
         print("AMFI", url, "schemes:", len(schemes), "bytes:", len(txt))
+        if not schemes:
+            print("sample:", [l[:160] for l in txt.splitlines()[:8]])
         if len(schemes) > 1000:
             write("mf.json", {"date": latest, "source": "AMFI", "s": schemes})
             break
