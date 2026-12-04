@@ -370,7 +370,7 @@
   @media(min-width:760px){.msum{grid-template-columns:repeat(4,minmax(0,1fr))}}
   .msum>div{padding:14px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
   .msum .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)} .msum .v{font-size:22px;font-weight:800;margin-top:4px} .msum .s{font-size:12px;color:var(--muted);margin-top:2px}
-  .mgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 14px} @media(min-width:900px){.mgrid{grid-template-columns:1fr 1fr}}
+  .mgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px} @media(min-width:900px){.mgrid{grid-template-columns:1fr 1fr}}
   .mform{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
   .mform input{flex:1 1 110px;min-width:0;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:10px 11px;font:500 14px Sora,sans-serif}
   .mform input[type=date]{flex:0 1 150px} .mform button{flex:0 0 auto}
@@ -387,7 +387,8 @@
   .fdtag.late{background:rgba(255,154,166,.16);color:#ff9aa6} .mcal{font-size:12px;color:#8fd0ff;text-decoration:none;margin-left:6px}
   .mtools{display:flex;gap:6px;margin:0 0 6px} .mtools input,.mtools select{flex:1 1 0;min-width:0;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:9px 10px;font:500 13.5px Sora,sans-serif}
   .mtools select option{background:#0b1726;color:#f1f8ff}
-  .mlist{max-height:380px;overflow-y:auto;overscroll-behavior:contain;margin-right:-6px;padding-right:6px;scrollbar-width:thin}
+  #mGrid{align-items:stretch;grid-auto-rows:1fr;row-gap:14px} #mGrid>.card{margin-top:0!important} #mGrid>.card{display:flex;flex-direction:column} #mGrid>.card>.mlist{flex:1 1 auto}
+  .mlist{height:232px;max-height:none!important;overflow-y:auto;overscroll-behavior:contain;margin-right:-6px;padding-right:6px;scrollbar-width:thin}
   .mlist .mrow{padding:7px 2px;font-size:13.5px} .mlist .mrow small{font-size:11.5px;margin-top:1px}
   .mlist::-webkit-scrollbar{width:6px} .mlist::-webkit-scrollbar-thumb{background:rgba(190,225,255,.25);border-radius:9px}
   .medf{display:grid;gap:10px} .medf label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
@@ -1273,8 +1274,8 @@
   const todayKey = () => new Date().toLocaleDateString("en-CA", { timeZone: IST });
   const mDate = d => d ? new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
   function moneySave(){ try { localStorage.setItem(MK, JSON.stringify(MONEY)); } catch(e){} CLOUD.putSetting("money", MONEY); renderMoney(); }
-  function fitLists(){ document.querySelectorAll("#mGrid .mlist").forEach(l => { const r = [...l.children].slice(0, 4);
-    l.style.maxHeight = r.length >= 4 ? (r.reduce((a, e) => a + e.offsetHeight, 0) + 2) + "px" : "none"; }); }
+  function fitLists(){ document.querySelectorAll("#mGrid .mlist").forEach(l => { const r = [...l.children].filter(e => e.classList.contains("mrow")).slice(0, 4);
+    }); }
   function renderMoney(){
     if (!$("mGrid")) return; try { fdAlerts(); } catch(e){}
     const M = MONEY, bank = mSum(M.banks, "amount"), fd = mSum(M.fds, "amount");
@@ -1315,13 +1316,13 @@
           let sub = "", live = false;
           if (sec.key === "stocks" && x.sym) { const p = stPrice(x.sym); live = !!p;
             const dc = stDay(x.sym, x.qty), l = stLive(x.sym);
-            sub = p ? `${+x.qty} × ₹${p.toLocaleString("en-IN")} · ${l ? "live " + liveTime() : "close " + mDate(String(x.sym).startsWith("BSE:") && PX.st.bse_date ? PX.st.bse_date : PX.st.date)}` + (dc != null ? `</small><small class="${dc >= 0 ? "up" : "dn"}">Today ${dc >= 0 ? "▲" : "▼"} ${inr(Math.abs(dc))} (${(l[1] ? (l[0] - l[1]) / l[1] * 100 : 0).toFixed(2)}%)` : "") : `${+x.qty || 0} shares · price loading…`; }
+            sub = p ? `${+x.qty} × ₹${p.toLocaleString("en-IN")} · ${l ? "live " + new Date(PX.live.t * 1000).toLocaleTimeString("en-IN", { timeZone: IST, hour: "numeric", minute: "2-digit" }) : "close " + mDate(String(x.sym).startsWith("BSE:") && PX.st.bse_date ? PX.st.bse_date : PX.st.date)}` + (dc != null ? ` · <span class="${dc >= 0 ? "up" : "dn"}">${dc >= 0 ? "▲" : "▼"} ${inr(Math.abs(dc))} today</span>` : "") : `${+x.qty || 0} shares · price loading…`; }
           else if (sec.key === "mfs" && x.code) { const r = mfRow(x.code); live = !!r;
             const md = mfDay(x.code, x.units);
-            sub = r ? `${(+x.units).toLocaleString("en-IN", { maximumFractionDigits: 3 })} units × NAV ₹${r[2]} · NAV of ${r[3]}` + (md != null ? `</small><small class="${md >= 0 ? "up" : "dn"}">Day ${md >= 0 ? "▲" : "▼"} ${inr(Math.abs(md))} (${((r[2] - r[4]) / r[4] * 100).toFixed(2)}%)` : "") : `${+x.units || 0} units · NAV loading…`; }
+            sub = r ? `${(+x.units).toLocaleString("en-IN", { maximumFractionDigits: 3 })} units × NAV ₹${r[2]} · NAV of ${r[3]}` + (md != null ? ` · <span class="${md >= 0 ? "up" : "dn"}">${md >= 0 ? "▲" : "▼"} ${inr(Math.abs(md))} day</span>` : "") : `${+x.units || 0} units · NAV loading…`; }
           else sub = "Value entered by you";
           const editF = live ? (sec.key === "stocks" ? "qty" : "units") : "value";
-          return `<div><b>${esc(x.name)}</b>${sec.key === "stocks" && x.sym ? ` <span class="xtag">${String(x.sym).startsWith("BSE:") ? "BSE" : (PX.st && PX.st.s && PX.st.s[x.sym] === "IV" ? "NSE · InvIT" : PX.st && PX.st.s && PX.st.s[x.sym] === "RR" ? "NSE · REIT" : "NSE")}</span>` : ""}<small>${sub}</small>${+x.invested ? `<small>Invested ${inr(+x.invested)}</small>` : ""}</div><div class="r"><div><span class="amt2 num" data-medit="${sec.key}:${x.id}:${editF}" title="${live ? "Tap to change " + editF : "Tap to update value"}">${inr(v)}</span>${+x.invested ? `<div class="gain ${g >= 0 ? "up" : "dn"}">${g >= 0 ? "+" : "−"}${inr(Math.abs(g))}</div>` : ""}</div>`; }
+          return `<div><b>${esc(x.name)}</b>${sec.key === "stocks" && x.sym ? ` <span class="xtag">${String(x.sym).startsWith("BSE:") ? "BSE" : (PX.st && PX.st.s && PX.st.s[x.sym] === "IV" ? "NSE · InvIT" : PX.st && PX.st.s && PX.st.s[x.sym] === "RR" ? "NSE · REIT" : "NSE")}</span>` : ""}<small>${sub}</small></div><div class="r"><div><span class="amt2 num" data-medit="${sec.key}:${x.id}:${editF}" title="${live ? "Tap to change " + editF : "Tap to update value"}">${inr(v)}</span>${+x.invested ? `<div class="gain ${g >= 0 ? "up" : "dn"}" title="Invested ${inr(+x.invested)}">${g >= 0 ? "+" : "−"}${inr(Math.abs(g))} (${(g / +x.invested * 100).toFixed(1)}%)</div>` : ""}</div>`; }
         if (sec.key === "banks") return `<div><b>${esc(x.name)}</b>${x.acct ? `<small>${esc(x.acct)}</small>` : ""}</div><div class="r"><span class="amt2 num" data-medit="banks:${x.id}:amount" title="Tap to update">${inr(+x.amount || 0)}</span>`;
         let sub = "";
         if (sec.key === "fds") { const c = fdCalc(x);
@@ -1347,7 +1348,7 @@
         ${LISTED.includes(sec.key) && allCount > 1 ? `<div class="mtools"><input data-msearch="${sec.key}" placeholder="🔎 Search ${sec.key === "banks" ? "banks" : sec.key === "stocks" ? "shares" : "funds"}…" value="${esc((MUI[sec.key] || {}).q || "")}">
           <select data-msort="${sec.key}">${SORTS[sec.key].map(([v, l]) => `<option value="${v}"${((MUI[sec.key] || {}).sort || "vd") === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>
           ${rows.length < allCount ? `<div class="mempty" style="padding:2px 2px 6px">Showing ${rows.length} of ${allCount}</div>` : ""}` : ""}
-        <div class="${LISTED.includes(sec.key) ? "mlist" : ""}">${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-medrow="${sec.key}:${x.id}" title="Edit">✎</button><button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
+        <div class="mlist">${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-medrow="${sec.key}:${x.id}" title="Edit">✎</button><button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
           : `<div class="mempty">${allCount ? "No match." : "Nothing added yet."}</div>`}</div>
         ${rows.length ? `<div class="mtot"><span>${sec.key === "spends" ? "This month" : (sec.key === "sips" || sec.key === "emis") ? "Total per month" : "Total"}</span><span class="num">${inr(tot)}</span></div>` : ""}
         ${sec.key === "emis" && rows.some(x => emiProg(x)) ? (() => { const gs = rows.map(emiProg).filter(Boolean), T = gs.reduce((a, g) => a + g.target, 0), P = gs.reduce((a, g) => a + g.paid, 0);
