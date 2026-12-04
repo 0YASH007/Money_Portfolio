@@ -398,6 +398,9 @@
   .mcount{display:inline-block;min-width:22px;padding:1px 7px;margin-left:6px;border-radius:999px;background:rgba(143,208,255,.15);color:#cfe9ff;font-size:11px;letter-spacing:0;text-align:center;vertical-align:1px}
   .mh{display:flex;gap:6px;align-items:center} .mclr{background:rgba(255,154,166,.08)!important;border-color:rgba(255,154,166,.35)!important;color:#ffb3bd!important}
   .mclr.armed{background:rgba(255,154,166,.25)!important;color:#fff!important} body.mro .mclr{display:none}
+  #rgCmp:empty{display:none}
+  .mtag{display:inline-block;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700}
+  .mtag.white{background:linear-gradient(135deg,#ffffff,#dfe6ee);color:#222b36} .mtag.rose{background:linear-gradient(135deg,#ffe3dc,#e8a796);color:#4a2119}
   .mup{position:relative;overflow:hidden;cursor:pointer} .mup input{position:absolute;inset:0;opacity:0;cursor:pointer}
   body.mro .mup{display:none}
   .mimp table{width:100%;border-collapse:collapse;font-size:13px} .mimp td,.mimp th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right} .mimp td:first-child,.mimp th:first-child{text-align:left}
@@ -423,7 +426,7 @@
   #v-ring .card{animation:fadeup .5s ease}
   @keyframes fadeup{from{opacity:0;transform:translateY(12px)}}
 
-  .rg-rates{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .rg-rates{grid-template-columns:repeat(3,minmax(0,1fr))!important}
   @media(max-width:560px){.rg-rates{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
   .rg-rates label.pt{background:rgba(220,230,245,.06);border-color:rgba(220,230,245,.25)} .rg-rates label.pt span{color:#dfe8f5}
   .mt{display:inline-flex;padding:3px;border-radius:999px;background:rgba(0,0,0,.3);border:1px solid var(--line)}
@@ -636,13 +639,12 @@
       <div class="eyebrow">Wedding rings</div>
       <h1>Yash &amp; Saloni</h1>
       <div class="rh-total num" id="rhT">₹—</div>
-      <div class="rh-sub">Gold or platinum · diamonds · making charges</div>
+      <div class="rh-sub">18K white gold (Yash) · 18K rose gold (Saloni) · diamonds · making charges</div>
     </section>
     <div class="card ringcalc">
-      <h2>💍 Rings <button class="btn-s" id="rgUseToday">Use today's 18K rate</button></h2>
+      <h2>💍 Rings <span style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn-s" href="https://allindiabullion.com/gold-rate/18-carat" target="_blank" rel="noopener" style="text-decoration:none">All India Bullion 18K ↗</a><button class="btn-s" id="rgUseToday">Use today's 18K rate</button></span></h2>
       <div class="rg-rates">
         <label><span>18K gold / g</span><b>₹</b><input id="rgGold" inputmode="decimal"></label>
-        <label class="pt"><span>Platinum / g</span><b>₹</b><input id="rgPlat" inputmode="decimal"></label>
         <label><span>Diamond / ct</span><b>₹</b><input id="rgDia" inputmode="decimal"></label>
         <label><span>Labour / g</span><b>₹</b><input id="rgLab" inputmode="decimal"></label>
       </div>
@@ -653,7 +655,7 @@
           <thead><tr><th></th><th colspan="2">Yash</th><th colspan="2">Saloni</th><th>Total</th></tr>
                  <tr class="sub"><th></th><th>Qty</th><th>Value</th><th>Qty</th><th>Value</th><th></th></tr></thead>
           <tbody>
-            <tr class="metal"><td>Metal</td><td colspan="2"><div class="mt" data-p="ym"><button data-m="gold">18K Gold</button><button data-m="plat">Platinum</button></div></td><td colspan="2"><div class="mt" data-p="sm"><button data-m="gold">18K Gold</button><button data-m="plat">Platinum</button></div></td><td></td></tr>
+            <tr class="metal"><td>Metal</td><td colspan="2"><span class="mtag white">🤍 18K White gold</span></td><td colspan="2"><span class="mtag rose">🌸 18K Rose gold</span></td><td></td></tr>
             <tr><td id="rlMetal">Metal (g)</td><td><input id="rgYG" inputmode="decimal"></td><td id="rvYG"></td><td><input id="rgSG" inputmode="decimal"></td><td id="rvSG"></td><td id="rvTG"></td></tr>
             <tr><td>Diamond (ct)</td><td><input id="rgYD" inputmode="decimal"></td><td id="rvYD"></td><td><input id="rgSD" inputmode="decimal"></td><td id="rvSD"></td><td id="rvTD"></td></tr>
             <tr><td>Labour (g)</td><td class="ro" id="rqYL"></td><td id="rvYL"></td><td class="ro" id="rqSL"></td><td id="rvSL"></td><td id="rvTL"></td></tr>
@@ -1141,24 +1143,18 @@
   const rnum = v => { const n = parseFloat(String(v).replace(/[^\d.]/g, "")); return isFinite(n) ? n : 0; };
   const rfmt = n => Math.round(n).toLocaleString("en-IN");
   const qfmt = n => (Math.round(n * 100) / 100).toFixed(2);
-  const RMAP = { rgGold: "gold", rgPlat: "plat", rgDia: "dia", rgLab: "lab", rgYG: "yg", rgYD: "yd", rgSG: "sg", rgSD: "sd" };
+  const RMAP = { rgGold: "gold", rgDia: "dia", rgLab: "lab", rgYG: "yg", rgYD: "yd", rgSG: "sg", rgSD: "sd" };
   function ringFill(){ for (const id in RMAP) { const el = $(id); if (document.activeElement !== el) el.value = id.startsWith("rgY") || id.startsWith("rgS") ? qfmt(RING[RMAP[id]]) : RING[RMAP[id]]; } $("rgGst").checked = !!RING.gst; }
   function ringCalc(){
-    const r = RING, mr = m => m === "plat" ? r.plat : r.gold;
+    const r = RING, mr = () => r.gold;   // white & rose gold are both 18K: priced at the 18K gold rate
     const yG = r.yg * mr(r.ym), yD = r.yd * r.dia, yL = r.yg * r.lab, sG = r.sg * mr(r.sm), sD = r.sd * r.dia, sL = r.sg * r.lab;
     document.querySelectorAll(".mt").forEach(el => el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m === r[el.dataset.p])));
     const mname = m => m === "plat" ? "Platinum" : "18K gold";
-    $("rlMetal").textContent = r.ym === r.sm ? mname(r.ym) + " (g)" : "Metal (g)";
+    $("rlMetal").textContent = "18K gold (g)";
     const cost = (g, d, m) => (g * mr(m) + d * r.dia + g * r.lab) * (r.gst ? 1.03 : 1);
     const yGo = cost(r.yg, r.yd, "gold"), yPt = cost(r.yg, r.yd, "plat"), sGo = cost(r.sg, r.sd, "gold"), sPt = cost(r.sg, r.sd, "plat");
     const row = (who, go, pt, sel) => `<tr><td>${who}</td><td class="${sel === "gold" ? "sel" : ""}">₹${rfmt(go)}</td><td class="${sel === "plat" ? "sel" : ""}">₹${rfmt(pt)}</td><td class="sv">${go >= pt ? "₹" + rfmt(go - pt) : "costs ₹" + rfmt(pt - go) + " more"}</td></tr>`;
-    $("rgCmp").innerHTML = `<div class="vs-h">🥇 18K Gold vs 🤍 Platinum <small>same grams, diamonds and labour</small></div>
-      <table class="vs"><thead><tr><th></th><th>18K Gold</th><th>Platinum</th><th>Saves</th></tr></thead><tbody>
-      ${row("Yash", yGo, yPt, r.ym)}${row("Saloni", sGo, sPt, r.sm)}
-      <tr class="t"><td>Both rings</td><td>₹${rfmt(yGo + sGo)}</td><td>₹${rfmt(yPt + sPt)}</td><td class="sv">${yGo + sGo >= yPt + sPt ? "₹" + rfmt(yGo + sGo - yPt - sPt) : "costs ₹" + rfmt(yPt + sPt - yGo - sGo) + " more"}</td></tr>
-      </tbody></table><div class="vs-f">Highlighted = the metal selected for that ring above · tap a value to switch</div>`;
-    $("rgCmp").querySelectorAll("tbody tr:not(.t)").forEach((tr, i) => { const key = i ? "sm" : "ym";
-      tr.children[1].onclick = () => { RING[key] = "gold"; ringCalc(); ringSave(); }; tr.children[2].onclick = () => { RING[key] = "plat"; ringCalc(); ringSave(); }; });
+    $("rgCmp").innerHTML = "";
     const yB = yG + yD + yL, sB = sG + sD + sL, g = r.gst ? .03 : 0, yX = yB * g, sX = sB * g;
     const set = (id, v) => $(id).textContent = v;
     set("rvYG", rfmt(yG)); set("rvSG", rfmt(sG)); set("rvTG", rfmt(yG + sG));
@@ -1176,6 +1172,7 @@
   for (const id in RMAP) $(id).addEventListener("blur", ringFill);
   document.querySelectorAll(".mt button").forEach(b => b.addEventListener("click", () => { RING[b.parentElement.dataset.p] = b.dataset.m; ringCalc(); ringSave(); }));
   $("rgGst").addEventListener("change", () => { RING.gst = $("rgGst").checked; ringCalc(); ringSave(); });
+  // (metal is fixed now: Yash white gold, Saloni rose gold)
   $("rgUseToday").onclick = () => { if (typeof GOLD !== "undefined" && GOLD && GOLD.k18) { RING.gold = GOLD.k18; ringFill(); ringCalc(); ringSave();
     toast("🪙", `18K rate set to today's <b>₹${rfmt(GOLD.k18)}/g</b>.`); } else toast("⚠️", "Today's gold rate isn't loaded yet."); };
   ringFill(); setTimeout(ringCalc, 0);
