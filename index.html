@@ -254,7 +254,8 @@
   .ripple{position:absolute;border-radius:50%;pointer-events:none;background:rgba(255,255,255,.55);transform:scale(0);animation:rip .6s ease-out forwards}
   @keyframes rip{to{transform:scale(1);opacity:0}}
   .quick button{position:relative;overflow:hidden}
-  .hcard .hv{display:inline-block}
+  .hcard .hv{display:inline-block;max-width:100%}
+  .hl>*{min-width:0}
   .bump{animation:bump .5s cubic-bezier(.2,1.6,.4,1)}
   @keyframes bump{40%{transform:scale(1.08)}}
   @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
@@ -823,9 +824,10 @@
     $("sDeposits").textContent = pos.length + (pos.length === 1 ? " deposit" : " deposits");
     if (L <= 0 && S > 0) { $("sEta").textContent = "Buy it! 🛍️"; $("sAvg").textContent = "Goal complete"; }
     else if (pos.length >= 2) {
-      const first = Math.min(...pos.map(d => d.ts)), days = Math.max(1, (Date.now() - first) / 864e5), perDay = S / days, need = Math.ceil(L / perDay);
-      $("sEta").textContent = need > 3650 ? "Speed up 😅" : new Date(Date.now() + need * 864e5).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "2-digit" });
-      $("sAvg").textContent = "≈ " + inr(perDay) + " / day";
+      // pace over at least 30 days, so a few big deposits in one week don't make the date look unrealistically close
+      const first = Math.min(...pos.map(d => d.ts)), spanDays = (Date.now() - first) / 864e5, days = Math.max(30, spanDays), perDay = S / days, need = Math.ceil(L / perDay);
+      $("sEta").textContent = need > 3650 ? "Speed up 😅" : new Date(Date.now() + need * 864e5).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+      $("sAvg").textContent = "≈ " + inr(perDay * 30.4) + " / month" + (spanDays < 30 ? " (first month)" : "");
     } else { $("sEta").textContent = "—"; $("sAvg").textContent = "need 2+ deposits"; }
 
     // milestones
