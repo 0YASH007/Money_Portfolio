@@ -414,7 +414,6 @@
   .mbar{margin:14px 0 0;padding:12px 14px;border-radius:16px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
   .mbar.req{background:rgba(255,190,80,.1);border:1px solid rgba(255,190,80,.4)} .mbar.ro{background:rgba(134,245,207,.08);border:1px solid rgba(134,245,207,.35)}
   .askm{max-width:440px;margin:40px auto;text-align:center} .askm input{width:100%;margin:12px 0;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:12px;font:500 15px Sora,sans-serif}
-  body.mguest .tabs,body.mguest #gSign,body.mguest #gOut,body.mguest footer,body.mguest .backup,body.mguest #mAccBtn,body.mguest #fdAlert a{display:none!important}
   body.mro .mform,body.mro .mx,body.mro .tabs,body.mro #gSign,body.mro #gOut,body.mro footer,body.mro .backup{display:none!important} body.mro .amt2{cursor:default}
   .mempty{color:var(--muted);font-size:13px;padding:8px 2px}
   .tabs button[data-v="ring"].on{background:linear-gradient(135deg,#fff3cf,#ffd77a);color:#3a2a06;box-shadow:0 6px 20px rgba(255,190,80,.3)}
@@ -1274,7 +1273,7 @@
   const mSum = (arr, f) => (arr || []).reduce((a, x) => a + (+x[f] || 0), 0);
   const todayKey = () => new Date().toLocaleDateString("en-CA", { timeZone: IST });
   const mDate = d => d ? new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
-  function moneySave(){ if (!MASK) try { localStorage.setItem(MK, JSON.stringify(MONEY)); } catch(e){} CLOUD.putSetting("money", MONEY); renderMoney(); }
+  function moneySave(){ try { localStorage.setItem(MK, JSON.stringify(MONEY)); } catch(e){} CLOUD.putSetting("money", MONEY); renderMoney(); }
   function fitLists(){ document.querySelectorAll("#mGrid .mlist").forEach(l => { const r = [...l.children].filter(e => e.classList.contains("mrow")).slice(0, 4);
     }); }
   function renderMoney(){
@@ -1539,21 +1538,19 @@
       await m.set({ topic: t }, { merge: true }); return t; }
     const when = t => t && t.toDate ? t.toDate().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
     function paint(){
-      $("mAccReqs").innerHTML = reqs.length ? reqs.map(r => `<div class="mrow"><div><b>${esc(r.name)}</b><small>asked ${when(r.at)}</small></div><div class="r"><button class="btn-s" data-mappr="${r.id}" data-role="viewer">👁 View only</button><button class="btn-s" data-mappr="${r.id}" data-role="editor">✏️ Editor</button><button class="btn-s" data-mdeny="${r.id}">Deny</button></div></div>`).join("") : `<div class="mempty">No requests right now.</div>`;
-      $("mAccViewers").innerHTML = viewers.length ? viewers.map(v => { const ed = v.role === "editor";
-        return `<div class="mrow"><div><b>${esc(v.name)}</b> <span class="xtag">${ed ? "✏️ EDITOR" : "👁 VIEW ONLY"}</span><small>approved ${when(v.at)}</small></div><div class="r"><button class="btn-s" data-msetrole="${v.id}:${ed ? "viewer" : "editor"}">${ed ? "Make view-only" : "Make editor"}</button><button class="btn-s" data-mrevoke="${v.id}">Remove</button></div></div>`; }).join("") : `<div class="mempty">Nobody yet.</div>`;
+      $("mAccReqs").innerHTML = reqs.length ? reqs.map(r => `<div class="mrow"><div><b>${esc(r.name)}</b><small>asked ${when(r.at)}</small></div><div class="r"><button class="btn-s" data-mappr="${r.id}">Approve</button><button class="btn-s" data-mdeny="${r.id}">Deny</button></div></div>`).join("") : `<div class="mempty">No requests right now.</div>`;
+      $("mAccViewers").innerHTML = viewers.length ? viewers.map(v => `<div class="mrow"><div><b>${esc(v.name)}</b><small>approved ${when(v.at)}</small></div><button class="btn-s" data-mrevoke="${v.id}">Remove</button></div>`).join("") : `<div class="mempty">Nobody yet.</div>`;
       let bar = $("mReqBar");
       if (reqs.length) { if (!bar) { bar = document.createElement("div"); bar.id = "mReqBar"; bar.className = "mbar req"; $("v-money").prepend(bar); }
         const r = reqs.find(x => x.id === MAPPROVE) || reqs[0];
-        bar.innerHTML = `<span>🔔 <b>${esc(r.name)}</b> wants to view your Money tab${reqs.length > 1 ? ` (+${reqs.length - 1} more)` : ""}.</span><span><button class="btn-s" data-mappr="${r.id}" data-role="viewer">👁 View only</button> <button class="btn-s" data-mappr="${r.id}" data-role="editor">✏️ Editor</button> <button class="btn-s" data-mdeny="${r.id}">Deny</button></span>`; }
+        bar.innerHTML = `<span>🔔 <b>${esc(r.name)}</b> wants to view your Money tab${reqs.length > 1 ? ` (+${reqs.length - 1} more)` : ""}.</span><span><button class="btn-s" data-mappr="${r.id}">Approve</button> <button class="btn-s" data-mdeny="${r.id}">Deny</button></span>`; }
       else if (bar) bar.remove(); }
-    async function approve(id, role){ const r = reqs.find(x => x.id === id); if (!r) return; role = role === "editor" ? "editor" : "viewer";
-      await base().collection("moneyViewers").doc(id).set({ name: r.name, role, at: firebase.firestore.FieldValue.serverTimestamp() });
-      await base().collection("moneyRequests").doc(id).delete(); toast("✅", `Approved <b>${esc(r.name)}</b> as ${role === "editor" ? "<b>editor</b>" : "<b>view only</b>"}.`); }
+    async function approve(id){ const r = reqs.find(x => x.id === id); if (!r) return;
+      await base().collection("moneyViewers").doc(id).set({ name: r.name, at: firebase.firestore.FieldValue.serverTimestamp() });
+      await base().collection("moneyRequests").doc(id).delete(); toast("✅", `Approved <b>${esc(r.name)}</b>. They can now see your Money tab.`); }
     document.addEventListener("click", e => {
-      const a = e.target.closest("[data-mappr]"), d = e.target.closest("[data-mdeny]"), v = e.target.closest("[data-mrevoke]"), sr = e.target.closest("[data-msetrole]");
-      if (sr) { const [id, role] = sr.dataset.msetrole.split(":"); base().collection("moneyViewers").doc(id).set({ role }, { merge: true }).then(() => toast("✅", role === "editor" ? "Now an <b>editor</b>." : "Now <b>view only</b>."), err => toast("⚠️", "Couldn't change: " + (err.code || err.message))); }
-      if (a) approve(a.dataset.mappr, a.dataset.role).catch(err => toast("⚠️", "Couldn't approve: " + (err.code || err.message)));
+      const a = e.target.closest("[data-mappr]"), d = e.target.closest("[data-mdeny]"), v = e.target.closest("[data-mrevoke]");
+      if (a) approve(a.dataset.mappr).catch(err => toast("⚠️", "Couldn't approve: " + (err.code || err.message)));
       if (d) base().collection("moneyRequests").doc(d.dataset.mdeny).delete().then(() => toast("🚫", "Request denied."), () => {});
       if (v) base().collection("moneyViewers").doc(v.dataset.mrevoke).delete().then(() => toast("🔒", "Access removed."), () => {}); });
     $("mAccBtn").onclick = () => { $("mAccModal").hidden = false; paint(); };
@@ -1586,18 +1583,10 @@
     const box = document.createElement("div"); box.className = "card askm"; $("v-money").prepend(box);
     const show = h => { box.hidden = false; box.innerHTML = h; grid.hidden = sum.hidden = true; };
     let off = null;
-    let offRole = null;
-    function applyRole(role){ const ed = role === "editor";
-      document.body.classList.toggle("mro", !ed); document.body.classList.toggle("mguest", ed);
-      CLOUD.putSetting = ed ? ((k, v) => { if (k === "money") own.collection("settings").doc("money").set(JSON.parse(JSON.stringify(v))).catch(e => toast("⚠️", "Couldn't save: " + (e.code || e.message))); }) : (() => {});
-      const b = $("mRoBar"); if (b) b.innerHTML = ed ? "✏️ <b>You can edit</b> · changes save to the owner's Money tab straight away." : "👁️ <b>View only</b> · updates live when the owner makes changes.";
-      setSync(true, ed ? "Live · editor" : "Live · read-only"); renderMoney(); }
     function live(){ box.hidden = true; grid.hidden = sum.hidden = false; if (off) return;
-      const bar = document.createElement("div"); bar.id = "mRoBar"; bar.className = "mbar ro"; bar.innerHTML = "👁️ <b>View only</b> · updates live when the owner makes changes."; $("v-money").prepend(bar);
-      const uid = auth.currentUser && auth.currentUser.uid;
-      if (uid && !offRole) offRole = own.collection("moneyViewers").doc(uid).onSnapshot(s => { if (s.exists) applyRole(s.data().role); }, () => {});
+      const bar = document.createElement("div"); bar.className = "mbar ro"; bar.innerHTML = "👁️ <b>Read-only view</b> · updates live when the owner makes changes."; $("v-money").prepend(bar);
       loadPrices(true);
-      off = own.collection("settings").doc("money").onSnapshot(s => { if (s.metadata.hasPendingWrites) return; MONEY = Object.assign(MONEY_BLANK(), s.exists ? s.data() : {}); renderMoney(); },
+      off = own.collection("settings").doc("money").onSnapshot(s => { MONEY = Object.assign(MONEY_BLANK(), s.exists ? s.data() : {}); renderMoney(); setSync(true, "Live · read-only"); },
         () => { off = null; bar.remove(); ask("Your access was removed. You can ask again."); }); }
     function ask(note){ show(`<div style="font-size:44px">🔐</div><h2 style="justify-content:center">Ask to view this money summary</h2>
       <p style="color:var(--muted);font-size:14px">${note || "The owner gets a notification on their phone. Once they approve, you'll see it here, read-only."}</p>
