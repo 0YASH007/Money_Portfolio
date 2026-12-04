@@ -1,0 +1,83 @@
+"""Publish public end-of-day prices for ALL Indian listed stocks and ALL mutual funds.
+
+stocks.json : every NSE equity's latest closing price (from the NSE daily bhavcopy)
+mf.json     : every mutual fund scheme's latest NAV (from AMFI's NAVAll.txt)
+
+Nothing personal goes in here: the files list the whole market, and each visitor's
+own holdings stay in their browser / their own account. Each source is optional:
+if one fails, the old file is kept.
+"""
+import csv, io, json, datetime, urllib.request, zipfile
+
+IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
+      "Accept": "*/*", "Accept-Language": "en-US,en;q=0.9", "Referer": "https://www.nseindia.com/"}
+
+
+def fetch(url, timeout=40):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def write(path, data):
+    try:
+        old = json.load(open(path))
+    except Exception:
+        old = None
+    if old == data:
+        print(path, "unchanged"); return
+    with open(path, "w") as f:
+        json.dump(data, f, separators=(",", ":"), ensure_ascii=False); f.write("\n")
+    print(path, "updated")
+
+
+today = datetime.datetime.now(IST).date()
+
+# ---- stocks: NSE bhavcopy (try today and the previous few trading days) ----
+for back in range(0, 8):
+    d = today - datetime.timedelta(days=back)
+    if d.weekday() >= 5:
+        continue
+    url = f"https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_{d:%Y%m%d}_F_0000.csv.zip"
+    try:
+        z = zipfile.ZipFile(io.BytesIO(fetch(url)))
+        rows = csv.DictReader(io.TextIOWrapper(z.open(z.namelist()[0]), encoding="utf-8"))
+        prices, names = {}, {}
+        for r in rows:
+            sym, ser = (r.get("TckrSymb") or "").strip(), (r.get("SctySrs") or "").strip()
+            if not sym or ser not in ("EQ", "BE", "BZ", "SM", "ST"):
+                continue
+            try:
+                p = float(r.get("ClsPric") or r.get("LastPric") or 0)
+            except ValueError:
+                continue
+            if p > 0 and (sym not in prices or ser == "EQ"):
+                prices[sym] = round(p, 2); names[sym] = (r.get("FinInstrmNm") or "").strip()[:60]
+        if len(prices) > 500:
+            write("stocks.json", {"date": d.isoformat(), "source": "NSE bhavcopy",
+                                  "p": dict(sorted(prices.items())), "n": dict(sorted(names.items()))})
+            break
+        print("too few rows for", d, len(prices))
+    except Exception as e:
+        print("NSE", d, "failed:", e)
+
+# ---- mutual funds: AMFI NAVAll.txt ----
+try:
+    txt = fetch("https://www.amfiindia.com/spages/NAVAll.txt").decode("utf-8", "replace")
+    schemes, latest = [], ""
+    for line in txt.splitlines():
+        parts = line.split(";")
+        if len(parts) < 6 or not parts[0].strip().isdigit():
+            continue
+        code, name, nav, dt = parts[0].strip(), parts[3].strip(), parts[4].strip(), parts[5].strip()
+        try:
+            navf = float(nav)
+        except ValueError:
+            continue
+        schemes.append([int(code), name[:90], navf, dt])
+        latest = max(latest, datetime.datetime.strptime(dt, "%d-%b-%Y").date().isoformat()) if dt else latest
+    if len(schemes) > 1000:
+        write("mf.json", {"date": latest, "source": "AMFI", "s": schemes})
+except Exception as e:
+    print("AMFI failed:", e)

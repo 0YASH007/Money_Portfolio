@@ -1,0 +1,36 @@
+name: Update stock & mutual fund prices
+
+on:
+  schedule:
+    # After NSE closing prices and AMFI NAVs are published (IST evening / night), weekdays + Saturday catch-up
+    - cron: "17 13 * * 1-5"   # 18:47 IST
+    - cron: "47 16 * * 1-6"   # 22:17 IST
+    - cron: "17 3 * * 1-6"    # 08:47 IST next morning (late NAVs)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-markets
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch prices
+        run: python .github/scripts/update_markets.py
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          for f in stocks.json mf.json; do if [ -f "$f" ]; then git add "$f"; fi; done
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Update stock & MF prices"
+          git pull --rebase origin main
+          git push

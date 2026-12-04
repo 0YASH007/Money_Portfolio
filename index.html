@@ -379,6 +379,7 @@
   .mrow .amt2{font-weight:700;cursor:pointer} .mrow .gain{font-size:12px} .up{color:#86f5cf} .dn{color:#ff9aa6}
   .mx{border:0;background:none;color:var(--muted);font-size:14px;cursor:pointer;padding:4px}
   .mtot{display:flex;justify-content:space-between;padding:10px 2px 0;font-weight:800;font-size:14px}
+  .mnote{font-size:12px;color:var(--muted);margin-top:8px;text-align:center}
   .mempty{color:var(--muted);font-size:13px;padding:8px 2px}
   .tabs button[data-v="ring"].on{background:linear-gradient(135deg,#fff3cf,#ffd77a);color:#3a2a06;box-shadow:0 6px 20px rgba(255,190,80,.3)}
   .view[hidden]{display:none!important}
@@ -633,7 +634,9 @@
     </div>
   </div>
   <div class="view" id="v-money" hidden>
+    <datalist id="dl_bank"></datalist><datalist id="dl_sym"></datalist><datalist id="dl_mf"></datalist>
     <div class="msum" id="mSum"></div>
+    <div class="mnote" id="mNote"></div>
     <div class="mgrid" id="mGrid"></div>
   </div>
   <div class="view" id="v-loan" hidden>
@@ -1129,14 +1132,40 @@
   // ---------- money: bank, FD, stocks, mutual funds, SIP, EMI, daily spends ----------
   const MK = LS + "_money";
   const MONEY_SECTIONS = [
-    { key: "banks",  title: "🏦 Bank balances", fields: [["name", "Bank / account"], ["amount", "Balance ₹", "n"]] },
-    { key: "fds",    title: "📜 Fixed deposits", fields: [["name", "Bank"], ["amount", "Amount ₹", "n"], ["rate", "Rate %", "n"], ["maturity", "Maturity", "d"]] },
-    { key: "stocks", title: "📈 Stock portfolio", fields: [["name", "Stock / broker"], ["invested", "Invested ₹", "n"], ["value", "Value now ₹", "n"]] },
-    { key: "mfs",    title: "🧺 Mutual funds", fields: [["name", "Fund"], ["invested", "Invested ₹", "n"], ["value", "Value now ₹", "n"]] },
+    { key: "banks",  title: "🏦 Bank balances", fields: [["name", "Bank (pick or type)", "bank"], ["acct", "Account e.g. Savings"], ["amount", "Balance ₹", "n"]] },
+    { key: "fds",    title: "📜 Fixed deposits", fields: [["name", "Bank (pick or type)", "bank"], ["amount", "Amount ₹", "n"], ["rate", "Rate %", "n"], ["maturity", "Maturity", "d"]] },
+    { key: "stocks", title: "📈 Shares (NSE)", fields: [["name", "Company or NSE symbol", "sym"], ["qty", "Quantity", "n"], ["invested", "Invested ₹ (optional)", "n"]] },
+    { key: "mfs",    title: "🧺 Mutual funds", fields: [["name", "Search fund name", "mf"], ["units", "Units", "n"], ["invested", "Invested ₹ (optional)", "n"]] },
     { key: "sips",   title: "🔁 SIPs (monthly)", fields: [["name", "Fund"], ["amount", "₹ / month", "n"], ["day", "Day (1-31)", "n"]] },
     { key: "emis",   title: "🏷️ EMIs (monthly)", fields: [["name", "Loan / item"], ["amount", "₹ / month", "n"], ["day", "Day (1-31)", "n"]] },
     { key: "spends", title: "🧾 Daily spends", fields: [["date", "Date", "d"], ["amount", "Spent ₹", "n"], ["name", "On what?"]] }
   ];
+  const BANKS = ["HDFC Bank","ICICI Bank","State Bank of India","Axis Bank","Kotak Mahindra Bank","Bank of Baroda","Punjab National Bank","Union Bank of India","Canara Bank","UCO Bank","Bank of India","Central Bank of India","Indian Bank","Indian Overseas Bank","IDBI Bank","IDFC FIRST Bank","IndusInd Bank","Yes Bank","Federal Bank","RBL Bank","AU Small Finance Bank","Bandhan Bank","DBS Bank","Standard Chartered","HSBC","Citi","Saraswat Bank","Cosmos Bank","SVC Bank","Abhyudaya Bank","NKGSB Bank","TJSB Bank","Bank of Maharashtra","Punjab & Sind Bank","Karnataka Bank","South Indian Bank","Karur Vysya Bank","City Union Bank","Jana Small Finance Bank","Equitas Small Finance Bank","Ujjivan Small Finance Bank","Paytm Payments Bank","Airtel Payments Bank","India Post Payments Bank","Post Office"];
+  let PX = { st: null, mf: null, mfMap: null, loading: null };
+  async function loadPrices(force){
+    if (PX.loading && !force) return PX.loading;
+    PX.loading = (async () => {
+      try { const j = await getJSON("stocks.json?t=" + Math.floor(Date.now() / 6e5)); if (j && j.p) PX.st = j; } catch(e){}
+      try { const j = await getJSON("mf.json?t=" + Math.floor(Date.now() / 6e5)); if (j && j.s) { PX.mf = j; PX.mfMap = new Map(j.s.map(x => [x[0], x])); } } catch(e){}
+      renderMoney(); })();
+    return PX.loading; }
+  const stPrice = sym => PX.st && PX.st.p[sym] ? +PX.st.p[sym] : 0;
+  const mfRow = code => PX.mfMap ? PX.mfMap.get(+code) : null;
+  function itemValue(k, x){
+    if (k === "stocks") { const p = stPrice(x.sym); return p && +x.qty ? p * +x.qty : (+x.value || 0); }
+    if (k === "mfs") { const r = mfRow(x.code); return r && +x.units ? r[2] * +x.units : (+x.value || 0); }
+    return +x.amount || 0; }
+  function suggest(input){
+    const kind = input.dataset.mk, q = input.value.trim().toLowerCase(), dl = $("dl_" + kind); if (!dl) return;
+    let out = [];
+    if (kind === "bank") out = BANKS.filter(b => !q || b.toLowerCase().includes(q)).slice(0, 25).map(b => [b, ""]);
+    else if (kind === "sym" && PX.st && q.length >= 2) { const n = PX.st.n || {};
+      for (const sym in PX.st.p) { if (sym.toLowerCase().startsWith(q) || (n[sym] || "").toLowerCase().includes(q)) out.push([sym, (n[sym] || "") + " · ₹" + PX.st.p[sym]]); if (out.length >= 25) break; } }
+    else if (kind === "mf" && PX.mf && q.length >= 3) { const words = q.split(/\s+/);
+      for (const r of PX.mf.s) { const nm = r[1].toLowerCase(); if (words.every(w => nm.includes(w))) out.push([r[1], "NAV ₹" + r[2] + " · " + r[0]]); if (out.length >= 25) break; } }
+    dl.innerHTML = out.map(([v, l]) => `<option value="${esc(v)}"${l ? ` label="${esc(l)}"` : ""}></option>`).join(""); }
+  document.addEventListener("input", e => { const t = e.target; if (t.dataset && t.dataset.mk) suggest(t); });
+  document.addEventListener("focusin", e => { const t = e.target; if (t.dataset && t.dataset.mk) { if (t.dataset.mk !== "bank") loadPrices(); suggest(t); } });
   const MONEY_BLANK = () => Object.fromEntries(MONEY_SECTIONS.map(x => [x.key, []]));
   let MONEY = MONEY_BLANK();
   try { MONEY = Object.assign(MONEY_BLANK(), JSON.parse(localStorage.getItem(MK) || "null") || {}); } catch(e){}
@@ -1146,29 +1175,39 @@
   function moneySave(){ try { localStorage.setItem(MK, JSON.stringify(MONEY)); } catch(e){} CLOUD.putSetting("money", MONEY); renderMoney(); }
   function renderMoney(){
     if (!$("mGrid")) return;
-    const M = MONEY, bank = mSum(M.banks, "amount"), fd = mSum(M.fds, "amount"), stV = mSum(M.stocks, "value"), mfV = mSum(M.mfs, "value");
-    const inv = mSum(M.stocks, "invested") + mSum(M.mfs, "invested"), gain = stV + mfV - inv, net = bank + fd + stV + mfV;
+    const M = MONEY, bank = mSum(M.banks, "amount"), fd = mSum(M.fds, "amount");
+    const vSum = k => (M[k] || []).reduce((a, x) => a + itemValue(k, x), 0), stV = vSum("stocks"), mfV = vSum("mfs");
+    const invOf = k => (M[k] || []).filter(x => +x.invested > 0), inv = [...invOf("stocks").map(x => ["stocks", x]), ...invOf("mfs").map(x => ["mfs", x])];
+    const invAmt = inv.reduce((a, [k, x]) => a + +x.invested, 0), gain = inv.reduce((a, [k, x]) => a + itemValue(k, x), 0) - invAmt, net = bank + fd + stV + mfV;
     const sip = mSum(M.sips, "amount"), emi = mSum(M.emis, "amount"), tk = todayKey(), mk = tk.slice(0, 7);
     const spToday = (M.spends || []).filter(x => x.date === tk).reduce((a, x) => a + (+x.amount || 0), 0);
     const spMonth = (M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk).reduce((a, x) => a + (+x.amount || 0), 0);
     $("mSum").innerHTML = `
       <div><div class="k">Net worth</div><div class="v num">${inr(net)}</div><div class="s">Bank ${inr(bank)} · FD ${inr(fd)}</div></div>
-      <div><div class="k">Investments now</div><div class="v num">${inr(stV + mfV)}</div><div class="s">${inv ? `<span class="${gain >= 0 ? "up" : "dn"}">${gain >= 0 ? "▲" : "▼"} ${inr(Math.abs(gain))} (${(gain / inv * 100).toFixed(1)}%)</span>` : "Stocks + mutual funds"}</div></div>
+      <div><div class="k">Investments now</div><div class="v num">${inr(stV + mfV)}</div><div class="s">Shares ${inr(stV)} · MF ${inr(mfV)}${invAmt ? ` · <span class="${gain >= 0 ? "up" : "dn"}">${gain >= 0 ? "▲" : "▼"} ${inr(Math.abs(gain))} (${(gain / invAmt * 100).toFixed(1)}%)</span>` : ""}</div></div>
       <div><div class="k">Monthly SIP + EMI</div><div class="v num">${inr(sip + emi)}</div><div class="s">SIP ${inr(sip)} · EMI ${inr(emi)}</div></div>
       <div><div class="k">Spent this month</div><div class="v num">${inr(spMonth)}</div><div class="s">Today ${inr(spToday)}</div></div>`;
+    $("mNote").textContent = [PX.st ? "Share prices: NSE close of " + mDate(PX.st.date) : "", PX.mf ? "MF NAV: as of " + mDate(PX.mf.date) : ""].filter(Boolean).join(" · ");
     $("mGrid").innerHTML = MONEY_SECTIONS.map(sec => {
       let rows = [...(M[sec.key] || [])];
       if (sec.key === "spends") rows.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id.localeCompare(a.id)), rows = rows.slice(0, 40);
-      const inputs = sec.fields.map(([f, ph, t]) => `<input data-mf="${f}" placeholder="${ph}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? `type="date" value="${sec.key === "spends" ? tk : ""}"` : ""} maxlength="40">`).join("");
+      const inputs = sec.fields.map(([f, ph, t]) => `<input data-mf="${f}" placeholder="${ph}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? `type="date" value="${sec.key === "spends" ? tk : ""}"` : ""} ${["bank", "sym", "mf"].includes(t) ? `data-mk="${t}" list="dl_${t}" autocomplete="off"` : ""} maxlength="${t === "mf" ? 100 : 40}">`).join("");
       const line = x => {
-        if (sec.key === "stocks" || sec.key === "mfs") { const g = (+x.value || 0) - (+x.invested || 0);
-          return `<div><b>${esc(x.name)}</b><small>Invested ${inr(+x.invested || 0)}</small></div><div class="r"><div><span class="amt2 num" data-medit="${sec.key}:${x.id}:value" title="Tap to update value">${inr(+x.value || 0)}</span><div class="gain ${g >= 0 ? "up" : "dn"}">${g >= 0 ? "+" : "−"}${inr(Math.abs(g))}</div></div>`; }
+        if (sec.key === "stocks" || sec.key === "mfs") { const v = itemValue(sec.key, x), g = v - (+x.invested || 0);
+          let sub = "", live = false;
+          if (sec.key === "stocks" && x.sym) { const p = stPrice(x.sym); live = !!p;
+            sub = p ? `${+x.qty} × ₹${p.toLocaleString("en-IN")} · close ${mDate(PX.st.date)}` : `${+x.qty || 0} shares · price loading…`; }
+          else if (sec.key === "mfs" && x.code) { const r = mfRow(x.code); live = !!r;
+            sub = r ? `${(+x.units).toLocaleString("en-IN", { maximumFractionDigits: 3 })} units × NAV ₹${r[2]} · ${r[3]}` : `${+x.units || 0} units · NAV loading…`; }
+          else sub = "Value entered by you";
+          const editF = live ? (sec.key === "stocks" ? "qty" : "units") : "value";
+          return `<div><b>${esc(x.name)}</b><small>${sub}</small>${+x.invested ? `<small>Invested ${inr(+x.invested)}</small>` : ""}</div><div class="r"><div><span class="amt2 num" data-medit="${sec.key}:${x.id}:${editF}" title="${live ? "Tap to change " + editF : "Tap to update value"}">${inr(v)}</span>${+x.invested ? `<div class="gain ${g >= 0 ? "up" : "dn"}">${g >= 0 ? "+" : "−"}${inr(Math.abs(g))}</div>` : ""}</div>`; }
+        if (sec.key === "banks") return `<div><b>${esc(x.name)}</b>${x.acct ? `<small>${esc(x.acct)}</small>` : ""}</div><div class="r"><span class="amt2 num" data-medit="banks:${x.id}:amount" title="Tap to update">${inr(+x.amount || 0)}</span>`;
         const sub = sec.key === "fds" ? [x.rate ? x.rate + "%" : "", x.maturity ? "matures " + mDate(x.maturity) : ""].filter(Boolean).join(" · ")
           : (sec.key === "sips" || sec.key === "emis") && x.day ? "on day " + x.day + " every month" : sec.key === "spends" ? mDate(x.date) : "";
         const nm = sec.key === "spends" ? (x.name || "Spend") : x.name;
         return `<div><b>${esc(nm)}</b>${sub ? `<small>${sub}</small>` : ""}</div><div class="r"><span class="amt2 num" data-medit="${sec.key}:${x.id}:amount" title="Tap to update">${inr(+x.amount || 0)}</span>`; };
-      const totF = sec.key === "stocks" || sec.key === "mfs" ? "value" : "amount";
-      const tot = sec.key === "spends" ? spMonth : mSum(M[sec.key], totF);
+      const tot = sec.key === "spends" ? spMonth : (M[sec.key] || []).reduce((a, x) => a + itemValue(sec.key, x), 0);
       return `<div class="card"><h2>${sec.title}</h2>
         <div class="mform" data-msec="${sec.key}">${inputs}<button class="btn-s" data-madd="${sec.key}">+ Add</button></div>
         ${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
@@ -1180,21 +1219,28 @@
     const add = e.target.closest("[data-madd]"), del = e.target.closest("[data-mdel]"), ed = e.target.closest("[data-medit]");
     if (add) { const k = add.dataset.madd, sec = MONEY_SECTIONS.find(x => x.key === k), box = add.parentElement, item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5) };
       for (const [f, ph, t] of sec.fields) { const v = box.querySelector(`[data-mf="${f}"]`).value.trim(); item[f] = t === "n" ? (v === "" ? "" : +v.replace(/,/g, "")) : v; }
-      const main = k === "stocks" || k === "mfs" ? "value" : "amount";
-      if ((k !== "spends" && !item.name) || !(+item[main] > 0)) { toast("✍️", "Fill in the name and an amount first."); return; }
-      if ((k === "stocks" || k === "mfs") && item.invested === "") item.invested = item.value;
+      if (k === "stocks") { const q = item.name.toUpperCase().trim(); let sym = PX.st && PX.st.p[q] ? q : "";
+        if (!sym && PX.st) { const n = PX.st.n || {}; sym = Object.keys(PX.st.p).find(s => (n[s] || "").toLowerCase() === item.name.toLowerCase()) || ""; }
+        if (!(+item.qty > 0) || !item.name) { toast("✍️", "Pick the company and enter the quantity."); return; }
+        if (!sym && PX.st) { toast("🔎", "Couldn't find that NSE symbol. Pick one from the suggestions."); return; }
+        item.sym = sym || q; item.name = sym || q; }
+      else if (k === "mfs") { const r = PX.mf ? PX.mf.s.find(x => x[1].toLowerCase() === item.name.toLowerCase()) : null;
+        if (!(+item.units > 0) || !item.name) { toast("✍️", "Pick the fund and enter your units."); return; }
+        if (!r) { toast("🔎", "Pick the fund from the suggestions so the NAV can be found."); return; }
+        item.code = r[0]; item.name = r[1]; }
+      else if ((k !== "spends" && !item.name) || !(+item.amount > 0)) { toast("✍️", "Fill in the name and an amount first."); return; }
       if (k === "spends" && !item.date) item.date = todayKey();
       (MONEY[k] = MONEY[k] || []).push(item); moneySave(); toast("💰", `Added to <b>${sec.title.replace(/^\S+\s/, "")}</b>.`); return; }
     if (del) { const [k, id] = del.dataset.mdel.split(":");
       if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = "Delete?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕"; }, 2500); return; }
       MONEY[k] = (MONEY[k] || []).filter(x => x.id !== id); moneySave(); return; }
     if (ed) { const [k, id, f] = ed.dataset.medit.split(":"), x = (MONEY[k] || []).find(y => y.id === id); if (!x) return;
-      const v = prompt("New amount (₹) for " + (x.name || "this entry") + ":", x[f]); if (v === null) return;
+      const v = prompt((f === "qty" ? "Number of shares" : f === "units" ? "Number of units" : "New amount (₹)") + " for " + (x.name || "this entry") + ":", x[f] ?? ""); if (v === null) return;
       const n = +String(v).replace(/,/g, ""); if (!(n >= 0)) return; x[f] = n; moneySave(); }
   });
   renderMoney();
   // ---------- tabs ----------
-  function showView(v){ v = ["ring", "loan", "money"].includes(v) ? v : "iphone"; $("v-money").hidden = v !== "money"; if (v === "money") renderMoney();
+  function showView(v){ v = ["ring", "loan", "money"].includes(v) ? v : "iphone"; $("v-money").hidden = v !== "money"; if (v === "money") { renderMoney(); loadPrices(true); }
     $("v-iphone").hidden = v !== "iphone"; $("v-ring").hidden = v !== "ring"; $("v-loan").hidden = v !== "loan"; { const ft = document.querySelector("footer"); if (ft) ft.hidden = v !== "iphone"; }
     if (v === "loan") { const f = $("loanFrame"); if (!f.src) { f.src = "/Loan/"; f.onload = () => { try { const d = f.contentDocument, fit = () => { f.style.height = Math.max(600, d.documentElement.scrollHeight) + "px"; };
       fit(); new ResizeObserver(fit).observe(d.body); } catch(e){} }; } }
