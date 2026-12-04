@@ -63,21 +63,25 @@ for back in range(0, 8):
         print("NSE", d, "failed:", e)
 
 # ---- mutual funds: AMFI NAVAll.txt ----
-try:
-    txt = fetch("https://www.amfiindia.com/spages/NAVAll.txt").decode("utf-8", "replace")
-    schemes, latest = [], ""
-    for line in txt.splitlines():
-        parts = line.split(";")
-        if len(parts) < 6 or not parts[0].strip().isdigit():
-            continue
-        code, name, nav, dt = parts[0].strip(), parts[3].strip(), parts[4].strip(), parts[5].strip()
-        try:
-            navf = float(nav)
-        except ValueError:
-            continue
-        schemes.append([int(code), name[:90], navf, dt])
-        latest = max(latest, datetime.datetime.strptime(dt, "%d-%b-%Y").date().isoformat()) if dt else latest
-    if len(schemes) > 1000:
-        write("mf.json", {"date": latest, "source": "AMFI", "s": schemes})
-except Exception as e:
-    print("AMFI failed:", e)
+for url in ("https://portal.amfiindia.com/spages/NAVAll.txt", "https://www.amfiindia.com/spages/NAVAll.txt"):
+    try:
+        txt = fetch(url).decode("utf-8", "replace")
+        schemes, latest = [], ""
+        for line in txt.splitlines():
+            parts = line.split(";")
+            if len(parts) < 6 or not parts[0].strip().isdigit():
+                continue
+            code, name, nav, dt = parts[0].strip(), parts[3].strip(), parts[4].strip(), parts[5].strip()
+            try:
+                navf = float(nav)
+                iso = datetime.datetime.strptime(dt, "%d-%b-%Y").date().isoformat()
+            except ValueError:
+                continue
+            schemes.append([int(code), name[:90], navf, dt])
+            latest = max(latest, iso)
+        print("AMFI", url, "schemes:", len(schemes), "bytes:", len(txt))
+        if len(schemes) > 1000:
+            write("mf.json", {"date": latest, "source": "AMFI", "s": schemes})
+            break
+    except Exception as e:
+        print("AMFI", url, "failed:", e)
