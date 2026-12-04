@@ -406,6 +406,10 @@
   #rgCmp:empty{display:none}
   .mtag{display:inline-block;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700}
   .mtag.white{background:linear-gradient(135deg,#ffffff,#dfe6ee);color:#222b36} .mtag.rose{background:linear-gradient(135deg,#ffe3dc,#e8a796);color:#4a2119}
+  .mtips{margin-top:14px} .mtips ul{margin:0;padding-left:0;list-style:none;display:grid;gap:8px} @media(min-width:900px){.mtips ul{grid-template-columns:1fr 1fr}}
+  .mtips li{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:13.5px;line-height:1.5}
+  .mtips li.you{border-color:rgba(255,215,122,.45);background:rgba(255,215,122,.07)} .mtips li b{color:#fff}
+  body.mro .mtips{display:none}
   .mup{position:relative;overflow:hidden;cursor:pointer} .mup input{position:absolute;inset:0;opacity:0;cursor:pointer}
   body.mro .mup{display:none}
   .mimp table{width:100%;border-collapse:collapse;font-size:13px} .mimp td,.mimp th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right} .mimp td:first-child,.mimp th:first-child{text-align:left}
@@ -703,6 +707,7 @@
     <div class="msum" id="mSum"></div>
     <div class="mnote" id="mNote"></div>
     <div class="mgrid" id="mGrid"></div>
+    <div class="card mtips" id="mTips"></div>
   </div>
   <div class="view" id="v-loan" hidden>
     <div class="loanwrap"><iframe id="loanFrame" title="Home loan tracker" loading="lazy"></iframe></div>
@@ -1312,7 +1317,7 @@
   function fitLists(){ document.querySelectorAll("#mGrid .mlist").forEach(l => { const r = [...l.children].filter(e => e.classList.contains("mrow")).slice(0, 4);
     }); }
   function renderMoney(){
-    if (!$("mGrid")) return; try { fdAlerts(); } catch(e){}
+    if (!$("mGrid")) return; try { fdAlerts(); } catch(e){} try { renderTips(); } catch(e){}
     const M = MONEY, bank = mSum(M.banks, "amount"), fd = mSum(M.fds, "amount");
     const vSum = k => (M[k] || []).reduce((a, x) => a + itemValue(k, x), 0), stV = vSum("stocks"), mfV = vSum("mfs");
     const invOf = k => (M[k] || []).filter(x => +x.invested > 0), inv = [...invOf("stocks").map(x => ["stocks", x]), ...invOf("mfs").map(x => ["mfs", x])];
@@ -1448,6 +1453,35 @@
 
 
 
+
+  // ---------- saving tips: a few based on your own numbers, then general ones ----------
+  function renderTips(){ const el = $("mTips"); if (!el) return; const M = MONEY, tips = [];
+    const bank = mSum(M.banks, "amount"), sip = mSum(M.sips, "amount"), emi = (M.emis || []).reduce((a, x) => a + myPart(x), 0), tk = todayKey(), mk = tk.slice(0, 7);
+    const mon = (M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk), spMonth = mon.reduce((a, x) => a + (+x.amount || 0), 0);
+    const dayOfMonth = +tk.slice(8, 10), daysInMonth = new Date(+tk.slice(0, 4), +tk.slice(5, 7), 0).getDate();
+    if (spMonth && dayOfMonth >= 5) tips.push(`At this rate you'll spend about <b>${inr(spMonth / dayOfMonth * daysInMonth)}</b> this month. Setting a weekly cap of ${inr(spMonth / dayOfMonth * 7 * 0.85)} (15% less) would save ≈ ${inr(spMonth / dayOfMonth * daysInMonth * 0.15)}.`);
+    const byWhat = {}; mon.forEach(x => { const k = (x.name || "Other").trim().toLowerCase(); byWhat[k] = (byWhat[k] || 0) + (+x.amount || 0); });
+    const top = Object.entries(byWhat).sort((a, b) => b[1] - a[1])[0];
+    if (top && spMonth && top[1] / spMonth > 0.3 && mon.length >= 3) tips.push(`<b>${esc(top[0])}</b> is ${(top[1] / spMonth * 100).toFixed(0)}% of this month's spending (${inr(top[1])}). That's the first place to cut back.`);
+    const monthlyOut = Math.max(spMonth / Math.max(1, dayOfMonth) * 30, 0) + emi + sip;
+    if (bank && monthlyOut && bank > monthlyOut * 6) tips.push(`Your bank balance (${inr(bank)}) is more than 6 months of outgoings (≈ ${inr(monthlyOut * 6)}). Money above an emergency fund earns little in savings; an FD or a liquid fund usually pays more.`);
+    if (bank && monthlyOut && bank < monthlyOut * 3) tips.push(`Your bank balance covers less than 3 months of outgoings. Building an emergency fund of about <b>${inr(monthlyOut * 3)}–${inr(monthlyOut * 6)}</b> comes before new investments.`);
+    const soon = (M.fds || []).map(x => ({ x, d: fdDays(x) })).filter(o => o.d != null && o.d >= 0 && o.d <= 30);
+    if (soon.length) tips.push(`${soon.length} FD${soon.length > 1 ? "s mature" : " matures"} within 30 days. Compare rates before it auto-renews; a 0.5% higher rate on ${inr(+soon[0].x.amount)} is ≈ ${inr(+soon[0].x.amount * 0.005)} a year.`);
+    if (emi && sip === 0) tips.push(`You have EMIs but no SIP yet. Even a small SIP (e.g. ₹1,000–2,000 a month) started now builds the habit and compounds over the loan years.`);
+    if (emi) tips.push(`Prepaying the home loan saves interest at the loan rate. The Loan tab's prepayment planner shows exactly how much a lump sum or extra monthly amount saves.`);
+    const general = [
+      "Pay yourself first: move your savings amount to a separate account (or SIP) on salary day, then spend what's left.",
+      "Use the 24-hour rule for anything non-essential over ₹2,000: wait a day before buying.",
+      "Cancel subscriptions you haven't used in the last month (OTT, apps, gym, cloud storage). Check your card statement once a quarter.",
+      "Cook at home or carry lunch 3 days a week. Food delivery is often the biggest everyday leak.",
+      "Pay credit cards in full every month; card interest is usually 36–42% a year.",
+      "Keep 3–6 months of expenses as an emergency fund before investing for higher returns.",
+      "Use tax-saving options you already qualify for: home loan interest and principal, ELSS, PPF, NPS, health insurance (check your tax regime).",
+      "Put bonuses and gifts straight into the goal (like this iPhone fund) before they get spent." ];
+    const list = [...tips.map(t => [t, 1]), ...general.slice(0, Math.max(4, 8 - tips.length)).map(t => [t, 0])];
+    el.innerHTML = `<h2><span>💡 Tips to save money</span></h2><ul>${list.map(([t, you]) => `<li class="${you ? "you" : ""}">${you ? "📊 " : "✓ "}${t}</li>`).join("")}</ul>
+      <div class="mempty" style="padding-top:8px">📊 = based on your own numbers above. General tips, not financial advice.</div>`; }
   // ---------- clear a whole section (tap twice, with undo) ----------
   let MUNDO = null;
   document.addEventListener("click", e => { const b = e.target.closest("[data-mclear]"); if (!b || document.body.classList.contains("mro")) return;
