@@ -43,7 +43,7 @@ for back in range(0, 8):
     try:
         z = zipfile.ZipFile(io.BytesIO(fetch(url)))
         rows = csv.DictReader(io.TextIOWrapper(z.open(z.namelist()[0]), encoding="utf-8"))
-        prices, names = {}, {}
+        prices, names, isins = {}, {}, {}
         for r in rows:
             sym, ser = (r.get("TckrSymb") or "").strip(), (r.get("SctySrs") or "").strip()
             if not sym or ser not in ("EQ", "BE", "BZ", "SM", "ST"):
@@ -54,9 +54,13 @@ for back in range(0, 8):
                 continue
             if p > 0 and (sym not in prices or ser == "EQ"):
                 prices[sym] = round(p, 2); names[sym] = (r.get("FinInstrmNm") or "").strip()[:60]
+                isin = (r.get("ISIN") or "").strip()
+                if isin:
+                    isins[isin] = sym
         if len(prices) > 500:
             write("stocks.json", {"date": d.isoformat(), "source": "NSE bhavcopy",
-                                  "p": dict(sorted(prices.items())), "n": dict(sorted(names.items()))})
+                                  "p": dict(sorted(prices.items())), "n": dict(sorted(names.items())),
+                                  "i": dict(sorted(isins.items()))})
             break
         print("too few rows for", d, len(prices))
     except Exception as e:
@@ -66,7 +70,7 @@ for back in range(0, 8):
 for url in ("https://portal.amfiindia.com/spages/NAVAll.txt", "https://www.amfiindia.com/spages/NAVAll.txt"):
     try:
         txt = fetch(url).decode("utf-8", "replace")
-        schemes, latest = [], ""
+        schemes, latest, isinmap = [], "", {}
         for line in txt.splitlines():
             parts = line.split(";")
             if len(parts) < 6 or not parts[0].strip().isdigit():
@@ -82,12 +86,16 @@ for url in ("https://portal.amfiindia.com/spages/NAVAll.txt", "https://www.amfii
             except ValueError:
                 continue
             schemes.append([int(code), name[:110], navf, dt])
+            for isin in (parts[1].strip(), parts[2].strip()):
+                if len(isin) == 12 and isin.startswith("INF"):
+                    isinmap[isin] = int(code)
             latest = max(latest, iso)
         print("AMFI", url, "schemes:", len(schemes), "bytes:", len(txt))
         if not schemes:
             print("sample:", [l[:160] for l in txt.splitlines()[:8]])
         if len(schemes) > 1000:
             write("mf.json", {"date": latest, "source": "AMFI", "s": schemes})
+            write("mfisin.json", isinmap)
             break
     except Exception as e:
         print("AMFI", url, "failed:", e)
