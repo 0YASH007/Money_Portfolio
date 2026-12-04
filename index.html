@@ -383,7 +383,9 @@
   .mbar2{height:8px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:6px;overflow:hidden;max-width:320px} .mbar2 i{display:block;height:100%;background:linear-gradient(90deg,#8fd0ff,#86f5cf)}
   .xtag{font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:rgba(143,208,255,.12);color:#8fd0ff;margin-left:4px;vertical-align:2px}
   .fdalert{margin:12px auto 0;max-width:900px;display:grid;gap:6px} .fdalert>div{padding:10px 14px;border-radius:14px;background:rgba(255,190,80,.12);border:1px solid rgba(255,190,80,.45);font-size:14px}
-  .fdalert a{color:#ffd77a;margin-left:6px} .fdtag{display:inline-block;margin-top:3px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:8px;background:rgba(255,190,80,.16);color:#ffd77a}
+  .fdalert a{color:#ffd77a;margin-left:6px}
+  .fdalert>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px} .ftxt{flex:1 1 260px} .snz{margin-left:auto;background:rgba(0,0,0,.25);border:1px solid rgba(255,190,80,.45);color:#ffd77a;border-radius:10px;padding:5px 8px;font:600 12px Sora,sans-serif}
+  .snz option{background:#0b1726;color:#f1f8ff} .fdalert .snzinfo{background:none;border:0;padding:0 4px;font-size:12px;color:var(--muted)} .fdtag{display:inline-block;margin-top:3px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:8px;background:rgba(255,190,80,.16);color:#ffd77a}
   .fdtag.late{background:rgba(255,154,166,.16);color:#ff9aa6} .mcal{font-size:12px;color:#8fd0ff;text-decoration:none;margin-left:6px}
   .mtools{display:flex;gap:6px;margin:0 0 6px} .mtools input,.mtools select{flex:1 1 0;min-width:0;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:9px 10px;font:500 13.5px Sora,sans-serif}
   .mtools select option{background:#0b1726;color:#f1f8ff}
@@ -1227,15 +1229,29 @@
     const q = new URLSearchParams({ action: "TEMPLATE", text: `FD matures: ${x.name} ${inr(+x.amount)}`, dates: d + "/" + d2,
       details: `${x.name} fixed deposit of ${inr(+x.amount)}${x.rate ? " at " + x.rate + "%" : ""} matures today${c ? " · maturity value ≈ " + inr(c.maturityValue) : ""}. Decide: renew, withdraw or move it.` });
     return "https://calendar.google.com/calendar/render?" + q.toString(); }
-  function fdAlerts(){ const list = (MONEY.fds || []).map(x => ({ x, d: fdDays(x) })).filter(o => o.d != null && o.d <= 30 && o.d >= -7).sort((a, b) => a.d - b.d);
+  let SNZ = {}; try { SNZ = JSON.parse(localStorage.getItem(LS + "_snooze") || "{}"); } catch(e){}
+  const snoozed = x => { const u = SNZ[x.id]; if (!u) return false; const tk = todayKey();
+    if (u <= tk) return false;                                   // snooze over
+    return !(x.maturity === tk && SNZ[x.id + "_set"] !== tk);    // always show on maturity day, unless snoozed that same day
+  };
+  function fdAlerts(){ const all = (MONEY.fds || []).map(x => ({ x, d: fdDays(x) })).filter(o => o.d != null && o.d <= 30 && o.d >= -7).sort((a, b) => a.d - b.d);
+    const list = all.filter(o => !snoozed(o.x)), nSn = all.length - list.length;
     let bar = $("fdAlert"); if (document.body.classList.contains("mro")) list.length = 0;
     if (!list.length) { if (bar) bar.remove(); return; }
+    const opts = `<select class="snz" data-snz="ID"><option value="">⏰ Snooze…</option><option value="1">1 day</option><option value="3">3 days</option><option value="7">1 week</option><option value="mat">Until maturity day</option><option value="off">Dismiss for this FD</option></select>`;
     if (!bar) { bar = document.createElement("div"); bar.id = "fdAlert"; bar.className = "fdalert"; document.querySelector(".tabs").after(bar); }
-    bar.innerHTML = list.map(({ x, d }) => `<div>⏰ <b>${esc(x.name)} FD ${inr(+x.amount)}</b> ${d > 1 ? `matures in <b>${d} days</b>` : d === 1 ? "matures <b>tomorrow</b>" : d === 0 ? "matures <b>today</b>" : `matured ${-d} day${d === -1 ? "" : "s"} ago`} (${mDate(x.maturity)})${(fdCalc(x) || {}).maturityValue ? ` · ≈ ${inr(fdCalc(x).maturityValue)}` : ""} <a href="#money">View</a></div>`).join("");
+    bar.innerHTML = list.map(({ x, d }) => `<div><span class="ftxt">⏰ <b>${esc(x.name)} FD ${inr(+x.amount)}</b> ${d > 1 ? `matures in <b>${d} days</b>` : d === 1 ? "matures <b>tomorrow</b>" : d === 0 ? "matures <b>today</b>" : `matured ${-d} day${d === -1 ? "" : "s"} ago`} (${mDate(x.maturity)})${(fdCalc(x) || {}).maturityValue ? ` · ≈ ${inr(fdCalc(x).maturityValue)}` : ""} <a href="#money">View</a></span>${opts.replace("ID", x.id).replace(d > 0 ? "" : '<option value="mat">Until maturity day</option>', "")}</div>`).join("") + (nSn ? `<div class="snzinfo">${nSn} snoozed alert${nSn > 1 ? "s" : ""} · <a href="#" data-unsnz="1">show</a></div>` : "");
     const key = "fdNotified_" + todayKey(); let seen = ""; try { seen = localStorage.getItem(key) || ""; } catch(e){}
-    if (!seen && list.some(o => o.d <= 7)) { try { localStorage.setItem(key, "1"); } catch(e){}
+    if (!seen && list.some(o => o.d <= 7 && !snoozed(o.x))) { try { localStorage.setItem(key, "1"); } catch(e){}
       const o = list[0]; setTimeout(() => toast("⏰", `<b>${esc(o.x.name)} FD</b> ${o.d > 0 ? "matures in " + o.d + " day" + (o.d === 1 ? "" : "s") : o.d === 0 ? "matures today" : "has matured"}. Plan to renew or withdraw.`), 1500);
       try { if ("Notification" in window && Notification.permission === "granted") new Notification("FD maturing soon", { body: `${o.x.name} ${inr(+o.x.amount)} · ${mDate(o.x.maturity)}` }); } catch(e){} } }
+
+  document.addEventListener("change", e => { const sel = e.target.closest("[data-snz]"); if (!sel || !sel.value) return; const id = sel.dataset.snz, v = sel.value, x = (MONEY.fds || []).find(y => y.id === id); if (!x) return;
+    const tk = todayKey(), add = n => { const d = new Date(tk + "T00:00:00"); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
+    let until = v === "mat" ? x.maturity : v === "off" ? "9999-12-31" : add(+v);
+    SNZ[id] = until; SNZ[id + "_set"] = tk; try { localStorage.setItem(LS + "_snooze", JSON.stringify(SNZ)); } catch(_){}
+    fdAlerts(); toast("😴", v === "off" ? `Alerts for <b>${esc(x.name)} FD</b> dismissed.` : `Snoozed until <b>${mDate(until)}</b>.`); });
+  document.addEventListener("click", e => { const u = e.target.closest("[data-unsnz]"); if (!u) return; e.preventDefault(); SNZ = {}; try { localStorage.removeItem(LS + "_snooze"); } catch(_){} fdAlerts(); });
   const myPart = x => { const sh = x.share === "" || x.share == null ? 100 : Math.min(100, Math.max(0, +x.share)); return (+x.amount || 0) * sh / 100; };
   const liveFresh = () => { if (!PX.live || !PX.live.t) return false; const ld = new Date(PX.live.t * 1000).toLocaleDateString("en-CA", { timeZone: IST }); return !PX.st || ld >= PX.st.date; };
   const stLive = sym => { if (!liveFresh() || !PX.live.p[sym]) return null; const l = PX.live.p[sym];
