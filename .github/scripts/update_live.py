@@ -30,6 +30,11 @@ if len(syms) < 400:
         syms = [s.strip() for s in open("nifty500.txt") if s.strip()]
     except Exception:
         syms = []
+try:   # also InvITs / REITs / gold bonds traded on NSE (e.g. PGINVIT)
+    extra = [k for k, v in json.load(open("stocks.json")).get("s", {}).items() if v in ("IV", "RR") and not k.startswith("BSE:")]
+    syms = list(dict.fromkeys(syms + extra))
+except Exception as e:
+    print("extra symbols failed:", e)
 print("symbols:", len(syms))
 
 

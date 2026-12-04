@@ -34,7 +34,9 @@ def write(path, data):
 
 today = datetime.datetime.now(IST).date()
 
-# ---- stocks: NSE bhavcopy (try today and the previous few trading days) ----
+# ---- stocks: NSE bhavcopy + BSE bhavcopy (try today and the previous few trading days) ----
+KEEP = ("EQ", "BE", "BZ", "SM", "ST", "IV", "RR", "GB")   # equity, trade-for-trade, SME, InvITs, REITs, gold bonds
+prices, names, isins, series, nse_date = {}, {}, {}, {}, ""
 for back in range(0, 8):
     d = today - datetime.timedelta(days=back)
     if d.weekday() >= 5:
@@ -42,29 +44,64 @@ for back in range(0, 8):
     url = f"https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_{d:%Y%m%d}_F_0000.csv.zip"
     try:
         z = zipfile.ZipFile(io.BytesIO(fetch(url)))
-        rows = csv.DictReader(io.TextIOWrapper(z.open(z.namelist()[0]), encoding="utf-8"))
-        prices, names, isins = {}, {}, {}
+        rows = list(csv.DictReader(io.TextIOWrapper(z.open(z.namelist()[0]), encoding="utf-8")))
+        p0, n0, i0, s0 = {}, {}, {}, {}
         for r in rows:
             sym, ser = (r.get("TckrSymb") or "").strip(), (r.get("SctySrs") or "").strip()
-            if not sym or ser not in ("EQ", "BE", "BZ", "SM", "ST"):
+            if not sym or ser not in KEEP:
                 continue
             try:
                 p = float(r.get("ClsPric") or r.get("LastPric") or 0)
             except ValueError:
                 continue
-            if p > 0 and (sym not in prices or ser == "EQ"):
-                prices[sym] = round(p, 2); names[sym] = (r.get("FinInstrmNm") or "").strip()[:60]
+            if p > 0 and (sym not in p0 or ser == "EQ"):
+                p0[sym] = round(p, 2); n0[sym] = (r.get("FinInstrmNm") or "").strip()[:60]
+                if ser != "EQ": s0[sym] = ser
                 isin = (r.get("ISIN") or "").strip()
-                if isin:
-                    isins[isin] = sym
-        if len(prices) > 500:
-            write("stocks.json", {"date": d.isoformat(), "source": "NSE bhavcopy",
-                                  "p": dict(sorted(prices.items())), "n": dict(sorted(names.items())),
-                                  "i": dict(sorted(isins.items()))})
-            break
-        print("too few rows for", d, len(prices))
+                if isin: i0[isin] = sym
+        if len(p0) > 500:
+            prices, names, isins, series, nse_date = p0, n0, i0, s0, d.isoformat()
+            print("NSE", d, len(p0)); break
     except Exception as e:
         print("NSE", d, "failed:", e)
+
+# BSE: adds shares that are listed only on BSE (key "BSE:<scrip code>"), and BSE ISINs
+bse_date, bse_n = "", 0
+BUA = dict(UA, Referer="https://www.bseindia.com/", Origin="https://www.bseindia.com")
+for back in range(0, 8):
+    d = today - datetime.timedelta(days=back)
+    if d.weekday() >= 5:
+        continue
+    try:
+        req = urllib.request.Request(f"https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{d:%Y%m%d}_F_0000.CSV", headers=BUA)
+        with urllib.request.urlopen(req, timeout=40) as r:
+            txt = r.read().decode("utf-8", "replace")
+        rows = list(csv.DictReader(io.StringIO(txt)))
+        if len(rows) < 500:
+            print("BSE", d, "too few rows", len(rows)); continue
+        for r in rows:
+            isin = (r.get("ISIN") or "").strip()
+            code, sym = (r.get("FinInstrmId") or "").strip(), (r.get("TckrSymb") or "").strip()
+            try:
+                p = float(r.get("ClsPric") or r.get("LastPric") or 0)
+            except ValueError:
+                continue
+            if p <= 0 or not code:
+                continue
+            if isin and isin in isins:
+                continue                       # also on NSE: keep the NSE price
+            key = "BSE:" + code
+            prices[key] = round(p, 2); names[key] = ((r.get("FinInstrmNm") or "").strip() or sym)[:60] + (f" ({sym})" if sym else "")
+            if isin: isins[isin] = key
+            bse_n += 1
+        bse_date = d.isoformat(); print("BSE", d, "BSE-only:", bse_n); break
+    except Exception as e:
+        print("BSE", d, "failed:", e)
+
+if len(prices) > 500:
+    write("stocks.json", {"date": nse_date or bse_date, "bse_date": bse_date, "source": "NSE + BSE bhavcopy",
+                          "p": dict(sorted(prices.items())), "n": dict(sorted(names.items())),
+                          "i": dict(sorted(isins.items())), "s": dict(sorted(series.items()))})
 
 # ---- mutual funds: AMFI NAVAll.txt ----
 for url in ("https://portal.amfiindia.com/spages/NAVAll.txt", "https://www.amfiindia.com/spages/NAVAll.txt"):
