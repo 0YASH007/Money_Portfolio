@@ -1,6 +1,6 @@
 # 💎 iPhone 18 Pro Max Fund
 
-**Live:** https://0yash007.github.io/iphone-18-funded/
+**Live:** https://0yash007.github.io/Money_Portfolio/
 
 A savings tracker for my next phone: **iPhone 18 Pro Max · 256 GB · Glacier Blue**.
 
@@ -30,4 +30,4 @@ It's a single static file, so you can open `index.html` directly or host it on G
 
 1. Go to **Settings → Pages**.
 2. Under *Build and deployment*, choose **Deploy from a branch**, then select `main` / `root`.
-3. After about a minute it's live at `https://0yash007.github.io/iphone-18-funded/`.
+3. After about a minute it's live at `https://0yash007.github.io/Money_Portfolio/`.

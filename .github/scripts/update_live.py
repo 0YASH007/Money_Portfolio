@@ -38,7 +38,7 @@ except Exception as e:
 print("symbols:", len(syms))
 
 
-YUA = {"User-Agent": "iphone-18-funded-rate-bot/1.0 (+https://github.com/0YASH007/iphone-18-funded)", "Accept": "application/json"}
+YUA = {"User-Agent": "iphone-18-funded-rate-bot/1.0 (+https://github.com/0YASH007/Money_Portfolio)", "Accept": "application/json"}
 ERRS = []
 
 

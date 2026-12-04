@@ -5,7 +5,7 @@ Each source is optional: if one fails, the old file is kept.
 """
 import json, datetime, urllib.request
 
-UA = {"User-Agent": "iphone-18-funded-rate-bot/1.0 (+https://github.com/0YASH007/iphone-18-funded)",
+UA = {"User-Agent": "iphone-18-funded-rate-bot/1.0 (+https://github.com/0YASH007/Money_Portfolio)",
       "Accept": "application/json"}
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
