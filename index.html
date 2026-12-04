@@ -381,6 +381,7 @@
   .mtot{display:flex;justify-content:space-between;padding:10px 2px 0;font-weight:800;font-size:14px}
   .mform{align-items:flex-end} .mform>button{height:42px}
   .mbar2{height:8px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:6px;overflow:hidden;max-width:320px} .mbar2 i{display:block;height:100%;background:linear-gradient(90deg,#8fd0ff,#86f5cf)}
+  .xtag{font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:rgba(143,208,255,.12);color:#8fd0ff;margin-left:4px;vertical-align:2px}
   .mup{position:relative;overflow:hidden;cursor:pointer} .mup input{position:absolute;inset:0;opacity:0;cursor:pointer}
   body.mro .mup{display:none}
   .mimp table{width:100%;border-collapse:collapse;font-size:13px} .mimp td,.mimp th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right} .mimp td:first-child,.mimp th:first-child{text-align:left}
@@ -1167,7 +1168,7 @@
   const MONEY_SECTIONS = [
     { key: "banks",  title: "🏦 Bank balances", fields: [["name", "Bank (pick or type)", "bank"], ["acct", "Account e.g. Savings"], ["amount", "Balance ₹", "n"]] },
     { key: "fds",    title: "📜 Fixed deposits", fields: [["name", "Bank (pick or type)", "bank"], ["amount", "Amount ₹", "n"], ["rate", "Rate %", "n"], ["start", "Start date", "d"], ["maturity", "Maturity date", "d"]] },
-    { key: "stocks", title: "📈 Shares (NSE)", fields: [["name", "Company or NSE symbol", "sym"], ["qty", "Quantity", "n"], ["invested", "Invested ₹ (optional)", "n"]] },
+    { key: "stocks", title: "📈 Shares (NSE / BSE)", fields: [["name", "Company, NSE symbol or BSE code", "sym"], ["qty", "Quantity", "n"], ["invested", "Invested ₹ (optional)", "n"]] },
     { key: "mfs",    title: "🧺 Mutual funds", fields: [["name", "Search fund name", "mf"], ["units", "Units", "n"], ["invested", "Invested ₹ (optional)", "n"]] },
     { key: "sips",   title: "🔁 SIPs (monthly)", fields: [["name", "Fund"], ["amount", "₹ / month", "n"], ["day", "Debit date (1-31)", "n"]] },
     { key: "emis",   title: "🏷️ EMIs (monthly)", fields: [["name", "Loan / item"], ["amount", "Full EMI ₹ / month", "n"], ["day", "Debit date (1-31)", "n"], ["with", "Shared with (e.g. Dad)"], ["share", "My share % (blank = 100)", "n"], ["start", "First EMI date", "d"], ["months", "Total EMIs (months)", "n"]] },
@@ -1217,7 +1218,9 @@
     let out = [];
     if (kind === "bank") out = BANKS.filter(b => !q || b.toLowerCase().includes(q)).slice(0, 25).map(b => [b, ""]);
     else if (kind === "sym" && PX.st && q.length >= 2) { const n = PX.st.n || {};
-      for (const sym in PX.st.p) { if (sym.toLowerCase().startsWith(q) || (n[sym] || "").toLowerCase().includes(q)) out.push([sym, (n[sym] || "") + " · ₹" + PX.st.p[sym]]); if (out.length >= 25) break; } }
+      for (const sym in PX.st.p) { const bse = sym.startsWith("BSE:"), nm = n[sym] || "";
+        if ((!bse && sym.toLowerCase().startsWith(q)) || (bse && sym.slice(4).startsWith(q)) || nm.toLowerCase().includes(q)) out.push([bse ? nm : sym, (bse ? "BSE " + sym.slice(4) : "NSE · " + nm) + " · ₹" + PX.st.p[sym]]);
+        if (out.length >= 25) break; } }
     else if (kind === "mf" && PX.mf && q.length >= 3) { const words = q.split(/\s+/);
       for (const r of PX.mf.s) { const nm = r[1].toLowerCase(); if (words.every(w => nm.includes(w))) out.push([r[1], "NAV ₹" + r[2] + " · " + r[0]]); if (out.length >= 25) break; } }
     dl.innerHTML = out.map(([v, l]) => `<option value="${esc(v)}"${l ? ` label="${esc(l)}"` : ""}></option>`).join(""); }
@@ -1263,12 +1266,12 @@
           let sub = "", live = false;
           if (sec.key === "stocks" && x.sym) { const p = stPrice(x.sym); live = !!p;
             const dc = stDay(x.sym, x.qty), l = stLive(x.sym);
-            sub = p ? `${+x.qty} × ₹${p.toLocaleString("en-IN")} · ${l ? "live " + liveTime() : "close " + mDate(PX.st.date)}` + (dc != null ? `</small><small class="${dc >= 0 ? "up" : "dn"}">Today ${dc >= 0 ? "▲" : "▼"} ${inr(Math.abs(dc))} (${(l[1] ? (l[0] - l[1]) / l[1] * 100 : 0).toFixed(2)}%)` : "") : `${+x.qty || 0} shares · price loading…`; }
+            sub = p ? `${+x.qty} × ₹${p.toLocaleString("en-IN")} · ${l ? "live " + liveTime() : "close " + mDate(String(x.sym).startsWith("BSE:") && PX.st.bse_date ? PX.st.bse_date : PX.st.date)}` + (dc != null ? `</small><small class="${dc >= 0 ? "up" : "dn"}">Today ${dc >= 0 ? "▲" : "▼"} ${inr(Math.abs(dc))} (${(l[1] ? (l[0] - l[1]) / l[1] * 100 : 0).toFixed(2)}%)` : "") : `${+x.qty || 0} shares · price loading…`; }
           else if (sec.key === "mfs" && x.code) { const r = mfRow(x.code); live = !!r;
             sub = r ? `${(+x.units).toLocaleString("en-IN", { maximumFractionDigits: 3 })} units × NAV ₹${r[2]} · ${r[3]}` : `${+x.units || 0} units · NAV loading…`; }
           else sub = "Value entered by you";
           const editF = live ? (sec.key === "stocks" ? "qty" : "units") : "value";
-          return `<div><b>${esc(x.name)}</b><small>${sub}</small>${+x.invested ? `<small>Invested ${inr(+x.invested)}</small>` : ""}</div><div class="r"><div><span class="amt2 num" data-medit="${sec.key}:${x.id}:${editF}" title="${live ? "Tap to change " + editF : "Tap to update value"}">${inr(v)}</span>${+x.invested ? `<div class="gain ${g >= 0 ? "up" : "dn"}">${g >= 0 ? "+" : "−"}${inr(Math.abs(g))}</div>` : ""}</div>`; }
+          return `<div><b>${esc(x.name)}</b>${sec.key === "stocks" && x.sym ? ` <span class="xtag">${String(x.sym).startsWith("BSE:") ? "BSE" : (PX.st && PX.st.s && PX.st.s[x.sym] === "IV" ? "NSE · InvIT" : PX.st && PX.st.s && PX.st.s[x.sym] === "RR" ? "NSE · REIT" : "NSE")}</span>` : ""}<small>${sub}</small>${+x.invested ? `<small>Invested ${inr(+x.invested)}</small>` : ""}</div><div class="r"><div><span class="amt2 num" data-medit="${sec.key}:${x.id}:${editF}" title="${live ? "Tap to change " + editF : "Tap to update value"}">${inr(v)}</span>${+x.invested ? `<div class="gain ${g >= 0 ? "up" : "dn"}">${g >= 0 ? "+" : "−"}${inr(Math.abs(g))}</div>` : ""}</div>`; }
         if (sec.key === "banks") return `<div><b>${esc(x.name)}</b>${x.acct ? `<small>${esc(x.acct)}</small>` : ""}</div><div class="r"><span class="amt2 num" data-medit="banks:${x.id}:amount" title="Tap to update">${inr(+x.amount || 0)}</span>`;
         let sub = "";
         if (sec.key === "fds") { const c = fdCalc(x);
@@ -1303,11 +1306,11 @@
     const add = e.target.closest("[data-madd]"), del = e.target.closest("[data-mdel]"), ed = e.target.closest("[data-medit]");
     if (add) { const k = add.dataset.madd, sec = MONEY_SECTIONS.find(x => x.key === k), box = add.parentElement, item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5) };
       for (const [f, ph, t] of sec.fields) { const v = box.querySelector(`[data-mf="${f}"]`).value.trim(); item[f] = t === "n" ? (v === "" ? "" : +v.replace(/,/g, "")) : v; }
-      if (k === "stocks") { const q = item.name.toUpperCase().trim(); let sym = PX.st && PX.st.p[q] ? q : "";
+      if (k === "stocks") { const q = item.name.toUpperCase().trim(); let sym = PX.st && PX.st.p[q] ? q : /^\d{6}$/.test(q) && PX.st && PX.st.p["BSE:" + q] ? "BSE:" + q : "";
         if (!sym && PX.st) { const n = PX.st.n || {}; sym = Object.keys(PX.st.p).find(s => (n[s] || "").toLowerCase() === item.name.toLowerCase()) || ""; }
         if (!(+item.qty > 0) || !item.name) { toast("✍️", "Pick the company and enter the quantity."); return; }
         if (!sym && PX.st) { toast("🔎", "Couldn't find that NSE symbol. Pick one from the suggestions."); return; }
-        item.sym = sym || q; item.name = sym || q; }
+        item.sym = sym || q; item.name = sym && sym.startsWith("BSE:") ? (PX.st.n[sym] || sym) : (sym || q); }
       else if (k === "mfs") { const r = PX.mf ? PX.mf.s.find(x => x[1].toLowerCase() === item.name.toLowerCase()) : null;
         if (!(+item.units > 0) || !item.name) { toast("✍️", "Pick the fund and enter your units."); return; }
         if (!r) { toast("🔎", "Pick the fund from the suggestions so the NAV can be found."); return; }
@@ -1359,7 +1362,7 @@
   const normH = h => String(h || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const numv = v => { if (typeof v === "number") return v; const n = parseFloat(String(v || "").replace(/[₹,\s]/g, "")); return isFinite(n) ? n : 0; };
   const COLS = {
-    name: ["instrument", "symbol", "trading symbol", "tradingsymbol", "stock symbol", "scrip", "scrip name", "stock name", "stock", "company", "company name", "security", "security name", "scheme name", "scheme", "fund", "fund name", "mutual fund", "name"],
+    name: ["instrument", "symbol", "scrip code", "security code", "trading symbol", "tradingsymbol", "stock symbol", "scrip", "scrip name", "stock name", "stock", "company", "company name", "security", "security name", "scheme name", "scheme", "fund", "fund name", "mutual fund", "name"],
     isin: ["isin", "isin code"],
     qty: ["qty", "quantity", "qty available", "available qty", "total quantity", "shares", "no of shares", "units", "balance units", "closing balance units", "unit balance", "current units"],
     avg: ["avg cost", "avg price", "average price", "average buy price", "avg buy price", "buy avg", "buy average", "average cost", "avg nav", "average nav", "purchase nav", "cost price"],
@@ -1372,7 +1375,8 @@
   const tok = s => String(s || "").toLowerCase().replace(/\b(ltd|limited|the|plan|option|fund|scheme|growth|direct|regular|india|of|and|&)\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
   async function matchStock(name, isin){
     if (isin && PX.st && PX.st.i && PX.st.i[isin]) return PX.st.i[isin];
-    const up = String(name || "").toUpperCase().replace(/-(EQ|BE|BZ)$/, "").trim(); if (PX.st && PX.st.p[up]) return up;
+    const up = String(name || "").toUpperCase().replace(/-(EQ|BE|BZ|IV|RR)$/, "").trim(); if (PX.st && PX.st.p[up]) return up;
+    if (/^\d{6}$/.test(up) && PX.st && PX.st.p["BSE:" + up]) return "BSE:" + up;
     if (!PX.st) return ""; const want = tok(name); if (!want.length) return ""; let best = "", score = 0; const n = PX.st.n || {};
     for (const sym in n) { const have = tok(n[sym]); const hit = want.filter(w => have.includes(w)).length; const sc = hit / Math.max(want.length, have.length); if (sc > score) { score = sc; best = sym; } }
     return score >= .6 ? best : ""; }
@@ -1404,13 +1408,13 @@
     $("mImpBody").innerHTML = `<p style="font-size:13px;color:var(--muted);margin:0 0 8px">Found <b>${items.length}</b> holdings · <b>${ok.length}</b> matched to live prices${items.length - ok.length ? ` · <span class="bad">${items.length - ok.length} not matched (skipped)</span>` : ""}.</p>
       <table><thead><tr><th>${k === "stocks" ? "Share" : "Fund"}</th><th>${k === "stocks" ? "Qty" : "Units"}</th><th>Value now</th></tr></thead><tbody>` +
       items.map(x => { const v = k === "stocks" ? (x.sym ? stPrice(x.sym) * x.qty : 0) : (x.code && mfRow(x.code) ? mfRow(x.code)[2] * x.units : 0);
-        return `<tr><td>${k === "stocks" ? (x.sym ? `<b>${esc(x.sym)}</b>` : `<span class="bad">✗ ${esc(x.raw)}</span>`) : (x.code ? esc(x.fname) : `<span class="bad">✗ ${esc(x.raw)}</span>`)}</td><td class="num">${(k === "stocks" ? x.qty : x.units).toLocaleString("en-IN", { maximumFractionDigits: 3 })}</td><td class="num">${v ? inr(v) : "—"}</td></tr>`; }).join("") + "</tbody></table>";
+        return `<tr><td>${k === "stocks" ? (x.sym ? `<b>${esc(x.sym.startsWith("BSE:") ? (PX.st.n[x.sym] || x.sym) + " (BSE)" : x.sym)}</b>` : `<span class="bad">✗ ${esc(x.raw)}</span>`) : (x.code ? esc(x.fname) : `<span class="bad">✗ ${esc(x.raw)}</span>`)}</td><td class="num">${(k === "stocks" ? x.qty : x.units).toLocaleString("en-IN", { maximumFractionDigits: 3 })}</td><td class="num">${v ? inr(v) : "—"}</td></tr>`; }).join("") + "</tbody></table>";
     $("mImpGo").textContent = `Import ${ok.length} holding${ok.length === 1 ? "" : "s"}`; $("mImpGo").disabled = !ok.length; $("mImpReplace").checked = false; $("mImpModal").hidden = false; }
   $("mImpClose").onclick = () => { $("mImpModal").hidden = true; IMP = null; };
   $("mImpGo").onclick = () => { if (!IMP) return; const { k, items } = IMP, list = $("mImpReplace").checked ? [] : [...(MONEY[k] || [])]; let added = 0, updated = 0;
     const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     for (const x of items) { if (k === "stocks" && x.sym) { const ex = list.find(y => y.sym === x.sym);
-        if (ex) { ex.qty = x.qty; if (x.invested) ex.invested = x.invested; updated++; } else { list.push({ id: uid(), name: x.sym, sym: x.sym, qty: x.qty, invested: x.invested || "" }); added++; } }
+        if (ex) { ex.qty = x.qty; if (x.invested) ex.invested = x.invested; updated++; } else { list.push({ id: uid(), name: x.sym.startsWith("BSE:") ? (PX.st.n[x.sym] || x.sym) : x.sym, sym: x.sym, qty: x.qty, invested: x.invested || "" }); added++; } }
       if (k === "mfs" && x.code) { const ex = list.find(y => +y.code === +x.code);
         if (ex) { ex.units = x.units; if (x.invested) ex.invested = x.invested; updated++; } else { list.push({ id: uid(), name: x.fname, code: x.code, units: x.units, invested: x.invested || "" }); added++; } } }
     MONEY[k] = list; moneySave(); $("mImpModal").hidden = true; IMP = null;
