@@ -71,13 +71,17 @@ for url in ("https://portal.amfiindia.com/spages/NAVAll.txt", "https://www.amfii
             parts = line.split(";")
             if len(parts) < 6 or not parts[0].strip().isdigit():
                 continue
-            code, name, nav, dt = parts[0].strip(), parts[3].strip(), parts[4].strip(), parts[5].strip()
+            if len(parts) >= 8:   # newer layout: code;isin;isin;name;plan;option;nav;date
+                code, nav, dt = parts[0].strip(), parts[6].strip(), parts[7].strip()
+                name = " - ".join(x.strip() for x in parts[3:6] if x.strip() and x.strip() != "-")
+            else:
+                code, name, nav, dt = parts[0].strip(), parts[3].strip(), parts[4].strip(), parts[5].strip()
             try:
                 navf = float(nav)
                 iso = datetime.datetime.strptime(dt, "%d-%b-%Y").date().isoformat()
             except ValueError:
                 continue
-            schemes.append([int(code), name[:90], navf, dt])
+            schemes.append([int(code), name[:110], navf, dt])
             latest = max(latest, iso)
         print("AMFI", url, "schemes:", len(schemes), "bytes:", len(txt))
         if not schemes:
