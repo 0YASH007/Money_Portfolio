@@ -127,7 +127,18 @@ for url in ("https://portal.amfiindia.com/spages/NAVAll.txt", "https://www.amfii
                 if len(isin) == 12 and isin.startswith("INF"):
                     isinmap[isin] = int(code)
             latest = max(latest, iso)
-        print("AMFI", url, "schemes:", len(schemes), "bytes:", len(txt))
+        # keep the previous NAV so the site can show each fund's daily change
+        try:
+            old = {r[0]: r for r in json.load(open("mf.json")).get("s", [])}
+        except Exception:
+            old = {}
+        for r in schemes:
+            o = old.get(r[0])
+            if o and o[3] != r[3]:
+                r.append(o[2])                      # NAV changed date: yesterday's NAV is the old one
+            elif o and len(o) > 4:
+                r.append(o[4])                      # same date as before: keep the stored previous NAV
+                print("AMFI", url, "schemes:", len(schemes), "bytes:", len(txt))
         if not schemes:
             print("sample:", [l[:160] for l in txt.splitlines()[:8]])
         if len(schemes) > 1000:

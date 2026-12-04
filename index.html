@@ -382,6 +382,9 @@
   .mform{align-items:flex-end} .mform>button{height:42px}
   .mbar2{height:8px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:6px;overflow:hidden;max-width:320px} .mbar2 i{display:block;height:100%;background:linear-gradient(90deg,#8fd0ff,#86f5cf)}
   .xtag{font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:rgba(143,208,255,.12);color:#8fd0ff;margin-left:4px;vertical-align:2px}
+  .fdalert{margin:12px auto 0;max-width:900px;display:grid;gap:6px} .fdalert>div{padding:10px 14px;border-radius:14px;background:rgba(255,190,80,.12);border:1px solid rgba(255,190,80,.45);font-size:14px}
+  .fdalert a{color:#ffd77a;margin-left:6px} .fdtag{display:inline-block;margin-top:3px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:8px;background:rgba(255,190,80,.16);color:#ffd77a}
+  .fdtag.late{background:rgba(255,154,166,.16);color:#ff9aa6} .mcal{font-size:12px;color:#8fd0ff;text-decoration:none;margin-left:6px}
   .mup{position:relative;overflow:hidden;cursor:pointer} .mup input{position:absolute;inset:0;opacity:0;cursor:pointer}
   body.mro .mup{display:none}
   .mimp table{width:100%;border-collapse:collapse;font-size:13px} .mimp td,.mimp th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right} .mimp td:first-child,.mimp th:first-child{text-align:left}
@@ -1202,12 +1205,29 @@
     done = Math.max(0, Math.min(n, done)); const end = new Date(st.getFullYear(), st.getMonth() + n - 1, st.getDate()), amt = +x.amount || 0;
     const startsIn = st > now ? Math.max(0, (st.getFullYear() - now.getFullYear()) * 12 + st.getMonth() - now.getMonth()) : 0;
     return { n, done, left: n - done, pct: done / n * 100, target: amt * n, paid: amt * done, end, started: st <= now, startsIn }; }
+  function fdDays(x){ if (!x.maturity) return null; const t = new Date(new Date().toLocaleString("en-US", { timeZone: IST })); t.setHours(0, 0, 0, 0);
+    return Math.round((new Date(x.maturity + "T00:00:00") - t) / 864e5); }
+  function fdCal(x){ const d = x.maturity.replace(/-/g, ""), n = new Date(x.maturity + "T00:00:00"); n.setDate(n.getDate() + 1);
+    const d2 = n.getFullYear() + String(n.getMonth() + 1).padStart(2, "0") + String(n.getDate()).padStart(2, "0"), c = fdCalc(x);
+    const q = new URLSearchParams({ action: "TEMPLATE", text: `FD matures: ${x.name} ${inr(+x.amount)}`, dates: d + "/" + d2,
+      details: `${x.name} fixed deposit of ${inr(+x.amount)}${x.rate ? " at " + x.rate + "%" : ""} matures today${c ? " · maturity value ≈ " + inr(c.maturityValue) : ""}. Decide: renew, withdraw or move it.` });
+    return "https://calendar.google.com/calendar/render?" + q.toString(); }
+  function fdAlerts(){ const list = (MONEY.fds || []).map(x => ({ x, d: fdDays(x) })).filter(o => o.d != null && o.d <= 30 && o.d >= -7).sort((a, b) => a.d - b.d);
+    let bar = $("fdAlert"); if (document.body.classList.contains("mro")) list.length = 0;
+    if (!list.length) { if (bar) bar.remove(); return; }
+    if (!bar) { bar = document.createElement("div"); bar.id = "fdAlert"; bar.className = "fdalert"; document.querySelector(".tabs").after(bar); }
+    bar.innerHTML = list.map(({ x, d }) => `<div>⏰ <b>${esc(x.name)} FD ${inr(+x.amount)}</b> ${d > 1 ? `matures in <b>${d} days</b>` : d === 1 ? "matures <b>tomorrow</b>" : d === 0 ? "matures <b>today</b>" : `matured ${-d} day${d === -1 ? "" : "s"} ago`} (${mDate(x.maturity)})${(fdCalc(x) || {}).maturityValue ? ` · ≈ ${inr(fdCalc(x).maturityValue)}` : ""} <a href="#money">View</a></div>`).join("");
+    const key = "fdNotified_" + todayKey(); let seen = ""; try { seen = localStorage.getItem(key) || ""; } catch(e){}
+    if (!seen && list.some(o => o.d <= 7)) { try { localStorage.setItem(key, "1"); } catch(e){}
+      const o = list[0]; setTimeout(() => toast("⏰", `<b>${esc(o.x.name)} FD</b> ${o.d > 0 ? "matures in " + o.d + " day" + (o.d === 1 ? "" : "s") : o.d === 0 ? "matures today" : "has matured"}. Plan to renew or withdraw.`), 1500);
+      try { if ("Notification" in window && Notification.permission === "granted") new Notification("FD maturing soon", { body: `${o.x.name} ${inr(+o.x.amount)} · ${mDate(o.x.maturity)}` }); } catch(e){} } }
   const myPart = x => { const sh = x.share === "" || x.share == null ? 100 : Math.min(100, Math.max(0, +x.share)); return (+x.amount || 0) * sh / 100; };
   const liveFresh = () => { if (!PX.live || !PX.live.t) return false; const ld = new Date(PX.live.t * 1000).toLocaleDateString("en-CA", { timeZone: IST }); return !PX.st || ld >= PX.st.date; };
   const stLive = sym => { if (!liveFresh() || !PX.live.p[sym]) return null; const l = PX.live.p[sym];
     if (l[2]) { const d = new Date(l[2] * 1000).toLocaleDateString("en-CA", { timeZone: IST }); if (PX.st && d < PX.st.date) return null; } return l; };
   const stPrice = sym => { const l = stLive(sym); return l ? +l[0] : PX.st && PX.st.p[sym] ? +PX.st.p[sym] : 0; };
   const stDay = (sym, qty) => { const l = stLive(sym); return l && +l[1] ? (l[0] - l[1]) * (+qty || 0) : null; };
+  const mfDay = (code, units) => { const r = mfRow(code); return r && r[4] ? (r[2] - r[4]) * (+units || 0) : null; };
   const liveTime = () => new Date(PX.live.t * 1000).toLocaleString("en-IN", { timeZone: IST, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const mfRow = code => PX.mfMap ? PX.mfMap.get(+code) : null;
   function itemValue(k, x){
@@ -1235,7 +1255,7 @@
   const mDate = d => d ? new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
   function moneySave(){ try { localStorage.setItem(MK, JSON.stringify(MONEY)); } catch(e){} CLOUD.putSetting("money", MONEY); renderMoney(); }
   function renderMoney(){
-    if (!$("mGrid")) return;
+    if (!$("mGrid")) return; try { fdAlerts(); } catch(e){}
     const M = MONEY, bank = mSum(M.banks, "amount"), fd = mSum(M.fds, "amount");
     const vSum = k => (M[k] || []).reduce((a, x) => a + itemValue(k, x), 0), stV = vSum("stocks"), mfV = vSum("mfs");
     const invOf = k => (M[k] || []).filter(x => +x.invested > 0), inv = [...invOf("stocks").map(x => ["stocks", x]), ...invOf("mfs").map(x => ["mfs", x])];
@@ -1245,7 +1265,7 @@
     const spMonth = (M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk).reduce((a, x) => a + (+x.amount || 0), 0);
     $("mSum").innerHTML = `
       <div><div class="k">Net worth</div><div class="v num">${inr(net)}</div><div class="s">Bank ${inr(bank)} · FD ${inr(fd)}</div></div>
-      <div><div class="k">Investments now</div><div class="v num">${inr(stV + mfV)}</div><div class="s">${(() => { const d = (M.stocks || []).map(x => stDay(x.sym, x.qty)).filter(v => v != null); if (!d.length) return ""; const t = d.reduce((a, v) => a + v, 0); return `<span class="${t >= 0 ? "up" : "dn"}">Today ${t >= 0 ? "▲" : "▼"} ${inr(Math.abs(t))}</span> · `; })()}Shares ${inr(stV)} · MF ${inr(mfV)}${invAmt ? ` · <span class="${gain >= 0 ? "up" : "dn"}">${gain >= 0 ? "▲" : "▼"} ${inr(Math.abs(gain))} (${(gain / invAmt * 100).toFixed(1)}%)</span>` : ""}</div></div>
+      <div><div class="k">Investments now</div><div class="v num">${inr(stV + mfV)}</div><div class="s">${(() => { const d = [...(M.stocks || []).map(x => stDay(x.sym, x.qty)), ...(M.mfs || []).map(x => mfDay(x.code, x.units))].filter(v => v != null); if (!d.length) return ""; const t = d.reduce((a, v) => a + v, 0); return `<span class="${t >= 0 ? "up" : "dn"}">Today ${t >= 0 ? "▲" : "▼"} ${inr(Math.abs(t))}</span> · `; })()}Shares ${inr(stV)} · MF ${inr(mfV)}${invAmt ? ` · <span class="${gain >= 0 ? "up" : "dn"}">${gain >= 0 ? "▲" : "▼"} ${inr(Math.abs(gain))} (${(gain / invAmt * 100).toFixed(1)}%)</span>` : ""}</div></div>
       <div><div class="k">Monthly SIP + EMI · your part</div><div class="v num">${inr(sip + emi)}</div><div class="s">SIP ${inr(sip)} · EMI ${inr(emi)}${emiFull > emi ? ` <span title="Full EMI incl. others' share">(full ${inr(emiFull)})</span>` : ""}</div></div>
       <div><div class="k">Spent this month</div><div class="v num">${inr(spMonth)}</div><div class="s">Today ${inr(spToday)}</div></div>`;
     $("mNote").textContent = [liveFresh() ? "Shares: live, about 15 min delayed · updated " + liveTime() + " (NIFTY 500; others use the last close)" : PX.st ? "Share prices: NSE close of " + mDate(PX.st.date) : "", PX.mf ? "MF NAV: as of " + mDate(PX.mf.date) + " (funds publish NAV once a day)" : ""].filter(Boolean).join(" · ");
@@ -1269,7 +1289,8 @@
             const dc = stDay(x.sym, x.qty), l = stLive(x.sym);
             sub = p ? `${+x.qty} × ₹${p.toLocaleString("en-IN")} · ${l ? "live " + liveTime() : "close " + mDate(String(x.sym).startsWith("BSE:") && PX.st.bse_date ? PX.st.bse_date : PX.st.date)}` + (dc != null ? `</small><small class="${dc >= 0 ? "up" : "dn"}">Today ${dc >= 0 ? "▲" : "▼"} ${inr(Math.abs(dc))} (${(l[1] ? (l[0] - l[1]) / l[1] * 100 : 0).toFixed(2)}%)` : "") : `${+x.qty || 0} shares · price loading…`; }
           else if (sec.key === "mfs" && x.code) { const r = mfRow(x.code); live = !!r;
-            sub = r ? `${(+x.units).toLocaleString("en-IN", { maximumFractionDigits: 3 })} units × NAV ₹${r[2]} · ${r[3]}` : `${+x.units || 0} units · NAV loading…`; }
+            const md = mfDay(x.code, x.units);
+            sub = r ? `${(+x.units).toLocaleString("en-IN", { maximumFractionDigits: 3 })} units × NAV ₹${r[2]} · NAV of ${r[3]}` + (md != null ? `</small><small class="${md >= 0 ? "up" : "dn"}">Day ${md >= 0 ? "▲" : "▼"} ${inr(Math.abs(md))} (${((r[2] - r[4]) / r[4] * 100).toFixed(2)}%)` : "") : `${+x.units || 0} units · NAV loading…`; }
           else sub = "Value entered by you";
           const editF = live ? (sec.key === "stocks" ? "qty" : "units") : "value";
           return `<div><b>${esc(x.name)}</b>${sec.key === "stocks" && x.sym ? ` <span class="xtag">${String(x.sym).startsWith("BSE:") ? "BSE" : (PX.st && PX.st.s && PX.st.s[x.sym] === "IV" ? "NSE · InvIT" : PX.st && PX.st.s && PX.st.s[x.sym] === "RR" ? "NSE · REIT" : "NSE")}</span>` : ""}<small>${sub}</small>${+x.invested ? `<small>Invested ${inr(+x.invested)}</small>` : ""}</div><div class="r"><div><span class="amt2 num" data-medit="${sec.key}:${x.id}:${editF}" title="${live ? "Tap to change " + editF : "Tap to update value"}">${inr(v)}</span>${+x.invested ? `<div class="gain ${g >= 0 ? "up" : "dn"}">${g >= 0 ? "+" : "−"}${inr(Math.abs(g))}</div>` : ""}</div>`; }
@@ -1277,7 +1298,8 @@
         let sub = "";
         if (sec.key === "fds") { const c = fdCalc(x);
           sub = [x.rate ? x.rate + "%" : "", x.start ? "from " + mDate(x.start) : "", x.maturity ? "matures " + mDate(x.maturity) : ""].filter(Boolean).join(" · ") +
-            (c ? `</small><small class="up">Interest ${inr(c.total)} at maturity → ${inr(c.maturityValue)} · earned so far ≈ ${inr(c.soFar)}` : x.rate && x.maturity ? `</small><small>Add the start date to see interest` : ""); }
+            (c ? `</small><small class="up">Interest ${inr(c.total)} at maturity → ${inr(c.maturityValue)} · earned so far ≈ ${inr(c.soFar)}` : x.rate && x.maturity ? `</small><small>Add the start date to see interest` : "");
+          const dd = fdDays(x); if (dd != null) sub += `</small><small>${dd <= 30 ? `<span class="fdtag ${dd < 0 ? "late" : ""}">${dd > 1 ? "⏰ Matures in " + dd + " days" : dd === 1 ? "⏰ Matures tomorrow" : dd === 0 ? "⏰ Matures today" : "Matured " + (-dd) + " days ago"}</span>` : `${dd} days to maturity`}${document.body.classList.contains("mro") ? "" : `<a class="mcal" href="${fdCal(x)}" target="_blank" rel="noopener">📅 Add reminder to Google Calendar</a>`}`; }
         else if ((sec.key === "sips" || sec.key === "emis") && x.day) sub = `Debited on the ${ordinal(+x.day)} of every month · next ${x.start && new Date(x.start + "T00:00:00") > new Date() ? mDate(x.start) + " (first EMI)" : nextDebit(x.day)}`;
         if (sec.key === "emis") { const g = emiProg(x), sh = x.share === "" || x.share == null ? 100 : +x.share;
           if (g) sub += `</small><small>🎯 Target <b>${inr(g.target)}</b> over ${g.n} EMIs · ends ${g.end.toLocaleDateString("en-IN", { month: "short", year: "numeric" })}</small>` +
