@@ -379,6 +379,9 @@
   .mrow .amt2{font-weight:700;cursor:pointer} .mrow .gain{font-size:12px} .up{color:#86f5cf} .dn{color:#ff9aa6}
   .mx{border:0;background:none;color:var(--muted);font-size:14px;cursor:pointer;padding:4px}
   .mtot{display:flex;justify-content:space-between;padding:10px 2px 0;font-weight:800;font-size:14px}
+  .mform{align-items:flex-end} .mform>button{height:42px}
+  .mhint{font-size:12px;color:var(--muted);margin:-4px 0 8px}
+  .mlab{display:flex;flex-direction:column;gap:3px;flex:0 1 150px;font-size:11px;color:var(--muted);letter-spacing:.04em} .mlab input{flex:none!important;width:100%}
   .mnote{font-size:12px;color:var(--muted);margin-top:8px;text-align:center}
   .mhead{display:flex;justify-content:flex-end;margin-top:14px} body.mro .mhead{display:none}
   .mmodal{position:fixed;inset:0;z-index:80;background:rgba(2,8,16,.7);display:grid;place-items:center;padding:16px} .mmodal[hidden]{display:none}
@@ -1222,7 +1225,7 @@
     $("mGrid").innerHTML = MONEY_SECTIONS.map(sec => {
       let rows = [...(M[sec.key] || [])];
       if (sec.key === "spends") rows.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id.localeCompare(a.id)), rows = rows.slice(0, 40);
-      const inputs = sec.fields.map(([f, ph, t]) => `<input data-mf="${f}" placeholder="${ph}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? `type="date" value="${sec.key === "spends" ? tk : ""}"` : ""} ${["bank", "sym", "mf"].includes(t) ? `data-mk="${t}" list="dl_${t}" autocomplete="off"` : ""} maxlength="${t === "mf" ? 100 : 40}">`).join("");
+      const inputs = sec.fields.map(([f, ph, t]) => (t === "d" ? `<label class="mlab"><span>${ph}</span>` : "") + `<input data-mf="${f}" placeholder="${ph}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? `type="date" value="${sec.key === "spends" ? tk : ""}"` : ""} ${["bank", "sym", "mf"].includes(t) ? `data-mk="${t}" list="dl_${t}" autocomplete="off"` : ""} maxlength="${t === "mf" ? 100 : 40}" title="${ph}">` + (t === "d" ? "</label>" : "")).join("");
       const line = x => {
         if (sec.key === "stocks" || sec.key === "mfs") { const v = itemValue(sec.key, x), g = v - (+x.invested || 0);
           let sub = "", live = false;
@@ -1245,6 +1248,7 @@
       const tot = sec.key === "spends" ? spMonth : (M[sec.key] || []).reduce((a, x) => a + itemValue(sec.key, x), 0);
       return `<div class="card"><h2>${sec.title}</h2>
         <div class="mform" data-msec="${sec.key}">${inputs}<button class="btn-s" data-madd="${sec.key}">+ Add</button></div>
+        ${sec.key === "fds" ? `<div class="mhint">Start date = the day you opened the FD · Maturity date = the day it ends and pays out (both are on your FD receipt).</div>` : ""}
         ${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
           : `<div class="mempty">Nothing added yet.</div>`}
         ${rows.length ? `<div class="mtot"><span>${sec.key === "spends" ? "This month" : (sec.key === "sips" || sec.key === "emis") ? "Total per month" : "Total"}</span><span class="num">${inr(tot)}</span></div>` : ""}
