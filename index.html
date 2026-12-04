@@ -1133,11 +1133,11 @@
   const MK = LS + "_money";
   const MONEY_SECTIONS = [
     { key: "banks",  title: "🏦 Bank balances", fields: [["name", "Bank (pick or type)", "bank"], ["acct", "Account e.g. Savings"], ["amount", "Balance ₹", "n"]] },
-    { key: "fds",    title: "📜 Fixed deposits", fields: [["name", "Bank (pick or type)", "bank"], ["amount", "Amount ₹", "n"], ["rate", "Rate %", "n"], ["maturity", "Maturity", "d"]] },
+    { key: "fds",    title: "📜 Fixed deposits", fields: [["name", "Bank (pick or type)", "bank"], ["amount", "Amount ₹", "n"], ["rate", "Rate %", "n"], ["start", "Start date", "d"], ["maturity", "Maturity date", "d"]] },
     { key: "stocks", title: "📈 Shares (NSE)", fields: [["name", "Company or NSE symbol", "sym"], ["qty", "Quantity", "n"], ["invested", "Invested ₹ (optional)", "n"]] },
     { key: "mfs",    title: "🧺 Mutual funds", fields: [["name", "Search fund name", "mf"], ["units", "Units", "n"], ["invested", "Invested ₹ (optional)", "n"]] },
-    { key: "sips",   title: "🔁 SIPs (monthly)", fields: [["name", "Fund"], ["amount", "₹ / month", "n"], ["day", "Day (1-31)", "n"]] },
-    { key: "emis",   title: "🏷️ EMIs (monthly)", fields: [["name", "Loan / item"], ["amount", "₹ / month", "n"], ["day", "Day (1-31)", "n"]] },
+    { key: "sips",   title: "🔁 SIPs (monthly)", fields: [["name", "Fund"], ["amount", "₹ / month", "n"], ["day", "Debit date (1-31)", "n"]] },
+    { key: "emis",   title: "🏷️ EMIs (monthly)", fields: [["name", "Loan / item"], ["amount", "₹ / month", "n"], ["day", "Debit date (1-31)", "n"]] },
     { key: "spends", title: "🧾 Daily spends", fields: [["date", "Date", "d"], ["amount", "Spent ₹", "n"], ["name", "On what?"]] }
   ];
   const BANKS = ["HDFC Bank","ICICI Bank","State Bank of India","Axis Bank","Kotak Mahindra Bank","Bank of Baroda","Punjab National Bank","Union Bank of India","Canara Bank","UCO Bank","Bank of India","Central Bank of India","Indian Bank","Indian Overseas Bank","IDBI Bank","IDFC FIRST Bank","IndusInd Bank","Yes Bank","Federal Bank","RBL Bank","AU Small Finance Bank","Bandhan Bank","DBS Bank","Standard Chartered","HSBC","Citi","Saraswat Bank","Cosmos Bank","SVC Bank","Abhyudaya Bank","NKGSB Bank","TJSB Bank","Bank of Maharashtra","Punjab & Sind Bank","Karnataka Bank","South Indian Bank","Karur Vysya Bank","City Union Bank","Jana Small Finance Bank","Equitas Small Finance Bank","Ujjivan Small Finance Bank","Paytm Payments Bank","Airtel Payments Bank","India Post Payments Bank","Post Office"];
@@ -1149,6 +1149,18 @@
       try { const j = await getJSON("mf.json?t=" + Math.floor(Date.now() / 6e5)); if (j && j.s) { PX.mf = j; PX.mfMap = new Map(j.s.map(x => [x[0], x])); } } catch(e){}
       renderMoney(); })();
     return PX.loading; }
+  // FD interest: quarterly compounding (usual for Indian bank FDs)
+  function fdCalc(x){ const P = +x.amount || 0, r = +x.rate || 0; if (!P || !r || !x.maturity) return null;
+    const st = x.start ? new Date(x.start + "T00:00:00") : null, mt = new Date(x.maturity + "T00:00:00"); if (!st || !(mt > st)) return null;
+    const yrs = (mt - st) / 31557600000, now = Math.min(Date.now(), +mt), done = Math.max(0, (now - st) / 31557600000);
+    const grow = t => P * Math.pow(1 + r / 400, 4 * t) - P;
+    return { total: grow(yrs), soFar: grow(done), maturityValue: P + grow(yrs), years: yrs }; }
+  const ordinal = n => { const v = n % 100; return n + (v >= 11 && v <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th")); };
+  function nextDebit(day){ const d = Math.min(31, Math.max(1, +day || 1)), now = new Date(new Date().toLocaleString("en-US", { timeZone: IST }));
+    const mk = (y, m) => new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate()));
+    let t = mk(now.getFullYear(), now.getMonth()); if (t < new Date(now.getFullYear(), now.getMonth(), now.getDate())) t = mk(now.getFullYear(), now.getMonth() + 1);
+    const days = Math.round((t - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+    return t.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) + (days === 0 ? " (today)" : days === 1 ? " (tomorrow)" : ` (in ${days} days)`); }
   const stPrice = sym => PX.st && PX.st.p[sym] ? +PX.st.p[sym] : 0;
   const mfRow = code => PX.mfMap ? PX.mfMap.get(+code) : null;
   function itemValue(k, x){
@@ -1203,8 +1215,12 @@
           const editF = live ? (sec.key === "stocks" ? "qty" : "units") : "value";
           return `<div><b>${esc(x.name)}</b><small>${sub}</small>${+x.invested ? `<small>Invested ${inr(+x.invested)}</small>` : ""}</div><div class="r"><div><span class="amt2 num" data-medit="${sec.key}:${x.id}:${editF}" title="${live ? "Tap to change " + editF : "Tap to update value"}">${inr(v)}</span>${+x.invested ? `<div class="gain ${g >= 0 ? "up" : "dn"}">${g >= 0 ? "+" : "−"}${inr(Math.abs(g))}</div>` : ""}</div>`; }
         if (sec.key === "banks") return `<div><b>${esc(x.name)}</b>${x.acct ? `<small>${esc(x.acct)}</small>` : ""}</div><div class="r"><span class="amt2 num" data-medit="banks:${x.id}:amount" title="Tap to update">${inr(+x.amount || 0)}</span>`;
-        const sub = sec.key === "fds" ? [x.rate ? x.rate + "%" : "", x.maturity ? "matures " + mDate(x.maturity) : ""].filter(Boolean).join(" · ")
-          : (sec.key === "sips" || sec.key === "emis") && x.day ? "on day " + x.day + " every month" : sec.key === "spends" ? mDate(x.date) : "";
+        let sub = "";
+        if (sec.key === "fds") { const c = fdCalc(x);
+          sub = [x.rate ? x.rate + "%" : "", x.start ? "from " + mDate(x.start) : "", x.maturity ? "matures " + mDate(x.maturity) : ""].filter(Boolean).join(" · ") +
+            (c ? `</small><small class="up">Interest ${inr(c.total)} at maturity → ${inr(c.maturityValue)} · earned so far ≈ ${inr(c.soFar)}` : x.rate && x.maturity ? `</small><small>Add the start date to see interest` : ""); }
+        else if ((sec.key === "sips" || sec.key === "emis") && x.day) sub = `Debited on the ${ordinal(+x.day)} of every month · next ${nextDebit(x.day)}`;
+        else if (sec.key === "spends") sub = mDate(x.date);
         const nm = sec.key === "spends" ? (x.name || "Spend") : x.name;
         return `<div><b>${esc(nm)}</b>${sub ? `<small>${sub}</small>` : ""}</div><div class="r"><span class="amt2 num" data-medit="${sec.key}:${x.id}:amount" title="Tap to update">${inr(+x.amount || 0)}</span>`; };
       const tot = sec.key === "spends" ? spMonth : (M[sec.key] || []).reduce((a, x) => a + itemValue(sec.key, x), 0);
@@ -1213,6 +1229,7 @@
         ${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
           : `<div class="mempty">Nothing added yet.</div>`}
         ${rows.length ? `<div class="mtot"><span>${sec.key === "spends" ? "This month" : (sec.key === "sips" || sec.key === "emis") ? "Total per month" : "Total"}</span><span class="num">${inr(tot)}</span></div>` : ""}
+        ${sec.key === "fds" && rows.some(x => fdCalc(x)) ? `<div class="mtot" style="font-weight:600;padding-top:4px"><span>Total interest at maturity</span><span class="num up">${inr(rows.reduce((a, x) => a + ((fdCalc(x) || {}).total || 0), 0))}</span></div>` : ""}
       </div>`; }).join("");
   }
   document.addEventListener("click", e => {
