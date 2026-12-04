@@ -385,6 +385,15 @@
   .fdalert{margin:12px auto 0;max-width:900px;display:grid;gap:6px} .fdalert>div{padding:10px 14px;border-radius:14px;background:rgba(255,190,80,.12);border:1px solid rgba(255,190,80,.45);font-size:14px}
   .fdalert a{color:#ffd77a;margin-left:6px} .fdtag{display:inline-block;margin-top:3px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:8px;background:rgba(255,190,80,.16);color:#ffd77a}
   .fdtag.late{background:rgba(255,154,166,.16);color:#ff9aa6} .mcal{font-size:12px;color:#8fd0ff;text-decoration:none;margin-left:6px}
+  .mtools{display:flex;gap:6px;margin:0 0 6px} .mtools input,.mtools select{flex:1 1 0;min-width:0;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:9px 10px;font:500 13.5px Sora,sans-serif}
+  .mtools select option{background:#0b1726;color:#f1f8ff}
+  .mlist{max-height:380px;overflow-y:auto;overscroll-behavior:contain;margin-right:-6px;padding-right:6px;scrollbar-width:thin}
+  .mlist .mrow{padding:7px 2px;font-size:13.5px} .mlist .mrow small{font-size:11.5px;margin-top:1px}
+  .mlist::-webkit-scrollbar{width:6px} .mlist::-webkit-scrollbar-thumb{background:rgba(190,225,255,.25);border-radius:9px}
+  .medf{display:grid;gap:10px} .medf label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+  .medf input{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:11px 12px;font:500 15px Sora,sans-serif}
+  .medf input[readonly]{opacity:.6}
+  body.mro [data-medrow]{display:none}
   .mup{position:relative;overflow:hidden;cursor:pointer} .mup input{position:absolute;inset:0;opacity:0;cursor:pointer}
   body.mro .mup{display:none}
   .mimp table{width:100%;border-collapse:collapse;font-size:13px} .mimp td,.mimp th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right} .mimp td:first-child,.mimp th:first-child{text-align:left}
@@ -668,6 +677,11 @@
       <div id="mImpBody"></div>
       <label><input type="checkbox" id="mImpReplace"> Replace my current list with this file (otherwise holdings are added; same holding is updated)</label>
       <button class="save" id="mImpGo" style="margin:0">Import</button>
+    </div></div>
+    <div class="mmodal" id="mEdModal" hidden><div class="card">
+      <h2 id="mEdTitle">Edit <button class="btn-s" id="mEdClose">Cancel</button></h2>
+      <div class="medf" id="mEdBody"></div>
+      <button class="save" id="mEdSave" style="margin:12px 0 0">Save changes</button>
     </div></div>
     <datalist id="dl_bank"></datalist><datalist id="dl_sym"></datalist><datalist id="dl_mf"></datalist>
     <div class="msum" id="mSum"></div>
@@ -1247,6 +1261,11 @@
     dl.innerHTML = out.map(([v, l]) => `<option value="${esc(v)}"${l ? ` label="${esc(l)}"` : ""}></option>`).join(""); }
   document.addEventListener("input", e => { const t = e.target; if (t.dataset && t.dataset.mk) suggest(t); });
   document.addEventListener("focusin", e => { const t = e.target; if (t.dataset && t.dataset.mk) { if (t.dataset.mk !== "bank") loadPrices(); suggest(t); } });
+  const LISTED = ["banks", "stocks", "mfs"];
+  let MUI = {}; try { MUI = JSON.parse(localStorage.getItem(LS + "_mui") || "{}"); } catch(e){}
+  const SORTS = { banks: [["vd", "Balance: high → low"], ["va", "Balance: low → high"], ["az", "Name A → Z"]],
+    stocks: [["vd", "Value: high → low"], ["va", "Value: low → high"], ["gd", "Gain %: best first"], ["ga", "Gain %: worst first"], ["td", "Today: best first"], ["ta", "Today: worst first"], ["az", "Name A → Z"]],
+    mfs: [["vd", "Value: high → low"], ["va", "Value: low → high"], ["gd", "Gain %: best first"], ["ga", "Gain %: worst first"], ["td", "Day: best first"], ["ta", "Day: worst first"], ["az", "Name A → Z"]] };
   const MONEY_BLANK = () => Object.fromEntries(MONEY_SECTIONS.map(x => [x.key, []]));
   let MONEY = MONEY_BLANK();
   try { MONEY = Object.assign(MONEY_BLANK(), JSON.parse(localStorage.getItem(MK) || "null") || {}); } catch(e){}
@@ -1254,6 +1273,8 @@
   const todayKey = () => new Date().toLocaleDateString("en-CA", { timeZone: IST });
   const mDate = d => d ? new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
   function moneySave(){ try { localStorage.setItem(MK, JSON.stringify(MONEY)); } catch(e){} CLOUD.putSetting("money", MONEY); renderMoney(); }
+  function fitLists(){ document.querySelectorAll("#mGrid .mlist").forEach(l => { const r = [...l.children].slice(0, 4);
+    l.style.maxHeight = r.length >= 4 ? (r.reduce((a, e) => a + e.offsetHeight, 0) + 2) + "px" : "none"; }); }
   function renderMoney(){
     if (!$("mGrid")) return; try { fdAlerts(); } catch(e){}
     const M = MONEY, bank = mSum(M.banks, "amount"), fd = mSum(M.fds, "amount");
@@ -1279,7 +1300,14 @@
         <div class="mrow"><div><b>Own funds still needed</b><small>after the bank releases ${inr(H.loanLeft)} more</small></div><div class="r"><span class="num up" style="font-weight:800">${inr(H.ownNeeded)}</span></div></div>` : ""}
         <div class="mempty">Updated ${new Date(L2.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · open the Loan tab to refresh</div></div>`; })() : "";
     $("mGrid").innerHTML = MONEY_SECTIONS.map(sec => {
-      let rows = [...(M[sec.key] || [])];
+      let rows = [...(M[sec.key] || [])]; const allCount = rows.length;
+      if (LISTED.includes(sec.key)) { const st = MUI[sec.key] || {}, q = (st.q || "").trim().toLowerCase(), k = sec.key;
+        if (q) rows = rows.filter(x => [x.name, x.acct, x.sym].some(v => String(v || "").toLowerCase().includes(q)));
+        const val = x => itemValue(k, x), gp = x => +x.invested ? (val(x) - +x.invested) / +x.invested : -1e9,
+          day = x => k === "stocks" ? (stDay(x.sym, x.qty) ?? -1e12) : k === "mfs" ? (mfDay(x.code, x.units) ?? -1e12) : 0;
+        const cmp = { vd: (a, b) => val(b) - val(a), va: (a, b) => val(a) - val(b), gd: (a, b) => gp(b) - gp(a), ga: (a, b) => gp(a) - gp(b),
+          td: (a, b) => day(b) - day(a), ta: (a, b) => day(a) - day(b), az: (a, b) => String(a.name).localeCompare(String(b.name)) }[st.sort || "vd"];
+        if (cmp) rows.sort(cmp); }
       if (sec.key === "spends") rows.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id.localeCompare(a.id)), rows = rows.slice(0, 40);
       const inputs = sec.fields.map(([f, ph, t]) => (t === "d" ? `<label class="mlab"><span>${ph}</span>` : "") + `<input data-mf="${f}" placeholder="${ph}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? `type="date" value="${sec.key === "spends" ? tk : ""}"` : ""} ${["bank", "sym", "mf"].includes(t) ? `data-mk="${t}" list="dl_${t}" autocomplete="off"` : ""} maxlength="${t === "mf" ? 100 : 40}" title="${ph}">` + (t === "d" ? "</label>" : "")).join("");
       const line = x => {
@@ -1316,8 +1344,11 @@
       return `<div class="card"><h2>${sec.title}${up}</h2>
         <div class="mform" data-msec="${sec.key}">${inputs}<button class="btn-s" data-madd="${sec.key}">+ Add</button></div>
         ${sec.key === "fds" ? `<div class="mhint">Start date = the day you opened the FD · Maturity date = the day it ends and pays out (both are on your FD receipt).</div>` : ""}
-        ${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
-          : `<div class="mempty">Nothing added yet.</div>`}
+        ${LISTED.includes(sec.key) && allCount > 1 ? `<div class="mtools"><input data-msearch="${sec.key}" placeholder="🔎 Search ${sec.key === "banks" ? "banks" : sec.key === "stocks" ? "shares" : "funds"}…" value="${esc((MUI[sec.key] || {}).q || "")}">
+          <select data-msort="${sec.key}">${SORTS[sec.key].map(([v, l]) => `<option value="${v}"${((MUI[sec.key] || {}).sort || "vd") === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+          ${rows.length < allCount ? `<div class="mempty" style="padding:2px 2px 6px">Showing ${rows.length} of ${allCount}</div>` : ""}` : ""}
+        <div class="${LISTED.includes(sec.key) ? "mlist" : ""}">${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-medrow="${sec.key}:${x.id}" title="Edit">✎</button><button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
+          : `<div class="mempty">${allCount ? "No match." : "Nothing added yet."}</div>`}</div>
         ${rows.length ? `<div class="mtot"><span>${sec.key === "spends" ? "This month" : (sec.key === "sips" || sec.key === "emis") ? "Total per month" : "Total"}</span><span class="num">${inr(tot)}</span></div>` : ""}
         ${sec.key === "emis" && rows.some(x => emiProg(x)) ? (() => { const gs = rows.map(emiProg).filter(Boolean), T = gs.reduce((a, g) => a + g.target, 0), P = gs.reduce((a, g) => a + g.paid, 0);
           return `<div class="mtot" style="font-weight:600;padding-top:4px"><span>All EMIs: completed / target</span><span class="num">${inr(P)} / ${inr(T)}</span></div><div class="mbar2" style="max-width:none"><i style="width:${T ? P / T * 100 : 0}%"></i></div>`; })() : ""}
@@ -1349,6 +1380,12 @@
       const v = prompt((f === "qty" ? "Number of shares" : f === "units" ? "Number of units" : "New amount (₹)") + " for " + (x.name || "this entry") + ":", x[f] ?? ""); if (v === null) return;
       const n = +String(v).replace(/,/g, ""); if (!(n >= 0)) return; x[f] = n; moneySave(); }
   });
+  const muiSave = () => { try { localStorage.setItem(LS + "_mui", JSON.stringify(MUI)); } catch(e){} };
+  document.addEventListener("input", e => { const t = e.target.closest("[data-msearch]"); if (!t) return; const k = t.dataset.msearch, pos = t.selectionStart;
+    (MUI[k] = MUI[k] || {}).q = t.value; muiSave(); renderMoney(); const n = document.querySelector(`[data-msearch="${k}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch(_){} } });
+  document.addEventListener("change", e => { const t = e.target.closest("[data-msort]"); if (!t) return; (MUI[t.dataset.msort] = MUI[t.dataset.msort] || {}).sort = t.value; muiSave(); renderMoney(); });
+  new MutationObserver(() => requestAnimationFrame(fitLists)).observe($("mGrid"), { childList: true });
+  addEventListener("resize", () => requestAnimationFrame(fitLists));
   renderMoney();
   setInterval(() => { const v = $("v-money"); if (v && !v.hidden && !document.hidden) loadPrices(true); }, 5 * 60 * 1000);
   // ---------- tabs ----------
@@ -1369,6 +1406,28 @@
   // ---------- cloud sync (Firebase: Google sign-in + Firestore) ----------
 
 
+
+  // ---------- edit any entry ----------
+  let MED = null;
+  document.addEventListener("click", e => { const b = e.target.closest("[data-medrow]"); if (!b || document.body.classList.contains("mro")) return;
+    const [k, id] = b.dataset.medrow.split(":"), sec = MONEY_SECTIONS.find(x => x.key === k), x = (MONEY[k] || []).find(y => y.id === id); if (!sec || !x) return;
+    MED = { k, id };
+    const fixedName = k === "stocks" || k === "mfs";   // the holding itself is picked from the market list; change it by deleting and re-adding
+    let fields = sec.fields.map(([f, ph, t]) => [f, ph.replace(/ \(.*\)$/, "").replace(/\(pick or type\)/, "").trim(), t]);
+    if (k === "stocks" || k === "mfs") fields = fields.concat([]);
+    $("mEdTitle").firstChild.textContent = "Edit · " + sec.title.replace(/^\S+\s/, "") + " ";
+    $("mEdBody").innerHTML = fields.map(([f, ph, t]) => `<label>${esc(ph)}<input data-medf="${f}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? 'type="date"' : ""}
+      ${["bank", "sym", "mf"].includes(t) && !fixedName ? `data-mk="${t}" list="dl_${t}" autocomplete="off"` : ""} ${fixedName && f === "name" ? "readonly" : ""} value="${esc(x[f] ?? "")}"></label>`).join("") +
+      (fixedName ? `<div class="mempty" style="padding:0">To switch to a different ${k === "stocks" ? "share" : "fund"}, delete this one and add the new one.</div>` : "");
+    $("mEdModal").hidden = false; });
+  $("mEdClose").onclick = () => { $("mEdModal").hidden = true; MED = null; };
+  $("mEdModal").onclick = e => { if (e.target === $("mEdModal")) { $("mEdModal").hidden = true; MED = null; } };
+  $("mEdSave").onclick = () => { if (!MED) return; const { k, id } = MED, sec = MONEY_SECTIONS.find(x => x.key === k), x = (MONEY[k] || []).find(y => y.id === id); if (!x) return;
+    for (const [f, ph, t] of sec.fields) { const el = $("mEdBody").querySelector(`[data-medf="${f}"]`); if (!el || el.readOnly) continue; const v = el.value.trim();
+      x[f] = t === "n" ? (v === "" ? "" : +v.replace(/,/g, "")) : v; }
+    const main = k === "stocks" ? "qty" : k === "mfs" ? "units" : "amount";
+    if (!(+x[main] > 0)) { toast("✍️", "The " + (main === "amount" ? "amount" : main === "qty" ? "quantity" : "units") + " must be more than 0."); return; }
+    moneySave(); $("mEdModal").hidden = true; MED = null; toast("✅", "Saved."); };
   // ---------- portfolio upload (CSV / Excel from Zerodha, Groww, Upstox, Coin, CAMS, KFintech…) ----------
   let IMP = null;
   function loadXLSX(){ return window.XLSX ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement("script");
