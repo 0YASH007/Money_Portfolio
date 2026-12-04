@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#040814">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="description" content="Savings tracker for iPhone 18 Pro Max 256GB Glacier Blue with live USD to INR conversion.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💎</text></svg>">
+<link rel="icon" id="favicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💎</text></svg>">
 <title>iPhone 18 Pro Max Fund</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Unbounded:wght@500;700;800&display=swap" rel="stylesheet">
@@ -1434,7 +1434,9 @@
   renderMoney();
   setInterval(() => { const v = $("v-money"); if (v && !v.hidden && !document.hidden) loadPrices(true); }, 5 * 60 * 1000);
   // ---------- tabs ----------
-  function showView(v){ v = ["ring", "loan", "money"].includes(v) ? v : "iphone"; $("v-money").hidden = v !== "money"; if (v === "money") { renderMoney(); loadPrices(true); }
+  function showView(v){ v = ["ring", "loan", "money"].includes(v) ? v : "iphone";
+    { const T = { iphone: ["📱", "iPhone 18 Pro Max Fund"], ring: ["💍", "Wedding Rings · Yash & Saloni"], loan: ["🏠", "Home Loan"], money: ["💰", "Money Portfolio"] }[v];
+      document.title = T[1]; const fi = $("favicon"); if (fi) fi.href = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>${T[0]}</text></svg>`; } $("v-money").hidden = v !== "money"; if (v === "money") { renderMoney(); loadPrices(true); }
     if (v === "loan") setTimeout(() => { try { renderMoney(); } catch(e){} }, 4000);
     $("v-iphone").hidden = v !== "iphone"; $("v-ring").hidden = v !== "ring"; $("v-loan").hidden = v !== "loan"; { const ft = document.querySelector("footer"); if (ft) ft.hidden = v !== "iphone"; }
     if (v === "loan") { const f = $("loanFrame"); if (!f.src) { f.src = "/Loan/"; f.onload = () => { try { const d = f.contentDocument, fit = () => { f.style.height = Math.max(600, d.documentElement.scrollHeight) + "px"; };
