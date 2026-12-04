@@ -363,6 +363,23 @@
   .loanwrap{margin-top:16px;border-radius:22px;overflow:hidden;border:1px solid var(--line);background:#f6f7f4}
   .loanwrap iframe{display:block;width:100%;height:80vh;border:0;background:#f6f7f4}
   .loanopen{display:block;text-align:center;margin:10px 0 0;font-size:13px;color:var(--muted)} .loanopen a{color:#8fd0ff}
+  .tabs button[data-v="money"].on{background:linear-gradient(135deg,#fff7e0,#ffd77a);color:#3a2a06;box-shadow:0 6px 20px rgba(255,190,80,.3)}
+  .tabs{flex-wrap:wrap;justify-content:center}
+  #v-money .card{margin-top:14px}
+  .msum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+  @media(min-width:760px){.msum{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .msum>div{padding:14px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+  .msum .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)} .msum .v{font-size:22px;font-weight:800;margin-top:4px} .msum .s{font-size:12px;color:var(--muted);margin-top:2px}
+  .mgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 14px} @media(min-width:900px){.mgrid{grid-template-columns:1fr 1fr}}
+  .mform{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .mform input{flex:1 1 110px;min-width:0;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:10px 11px;font:500 14px Sora,sans-serif}
+  .mform input[type=date]{flex:0 1 150px} .mform button{flex:0 0 auto}
+  .mrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:14px}
+  .mrow small{display:block;color:var(--muted);font-size:12px;margin-top:2px} .mrow .r{display:flex;align-items:center;gap:8px;text-align:right}
+  .mrow .amt2{font-weight:700;cursor:pointer} .mrow .gain{font-size:12px} .up{color:#86f5cf} .dn{color:#ff9aa6}
+  .mx{border:0;background:none;color:var(--muted);font-size:14px;cursor:pointer;padding:4px}
+  .mtot{display:flex;justify-content:space-between;padding:10px 2px 0;font-weight:800;font-size:14px}
+  .mempty{color:var(--muted);font-size:13px;padding:8px 2px}
   .tabs button[data-v="ring"].on{background:linear-gradient(135deg,#fff3cf,#ffd77a);color:#3a2a06;box-shadow:0 6px 20px rgba(255,190,80,.3)}
   .view[hidden]{display:none!important}
   #v-ring{max-width:900px;margin:0 auto}
@@ -423,6 +440,7 @@
     <button role="tab" data-v="iphone" class="on">📱 iPhone</button>
     <button role="tab" data-v="ring">💍 Ring</button>
     <button role="tab" data-v="loan">🏠 Loan</button>
+    <button role="tab" data-v="money">💰 Money</button>
   </nav>
   <div class="view" id="v-iphone">
 
@@ -613,6 +631,10 @@
       </div>
       <div class="rg-note" id="rgNote"></div>
     </div>
+  </div>
+  <div class="view" id="v-money" hidden>
+    <div class="msum" id="mSum"></div>
+    <div class="mgrid" id="mGrid"></div>
   </div>
   <div class="view" id="v-loan" hidden>
     <div class="loanwrap"><iframe id="loanFrame" title="Home loan tracker" loading="lazy"></iframe></div>
@@ -1103,8 +1125,76 @@
   ringFill(); setTimeout(ringCalc, 0);
 
 
+
+  // ---------- money: bank, FD, stocks, mutual funds, SIP, EMI, daily spends ----------
+  const MK = LS + "_money";
+  const MONEY_SECTIONS = [
+    { key: "banks",  title: "🏦 Bank balances", fields: [["name", "Bank / account"], ["amount", "Balance ₹", "n"]] },
+    { key: "fds",    title: "📜 Fixed deposits", fields: [["name", "Bank"], ["amount", "Amount ₹", "n"], ["rate", "Rate %", "n"], ["maturity", "Maturity", "d"]] },
+    { key: "stocks", title: "📈 Stock portfolio", fields: [["name", "Stock / broker"], ["invested", "Invested ₹", "n"], ["value", "Value now ₹", "n"]] },
+    { key: "mfs",    title: "🧺 Mutual funds", fields: [["name", "Fund"], ["invested", "Invested ₹", "n"], ["value", "Value now ₹", "n"]] },
+    { key: "sips",   title: "🔁 SIPs (monthly)", fields: [["name", "Fund"], ["amount", "₹ / month", "n"], ["day", "Day (1-31)", "n"]] },
+    { key: "emis",   title: "🏷️ EMIs (monthly)", fields: [["name", "Loan / item"], ["amount", "₹ / month", "n"], ["day", "Day (1-31)", "n"]] },
+    { key: "spends", title: "🧾 Daily spends", fields: [["date", "Date", "d"], ["amount", "Spent ₹", "n"], ["name", "On what?"]] }
+  ];
+  const MONEY_BLANK = () => Object.fromEntries(MONEY_SECTIONS.map(x => [x.key, []]));
+  let MONEY = MONEY_BLANK();
+  try { MONEY = Object.assign(MONEY_BLANK(), JSON.parse(localStorage.getItem(MK) || "null") || {}); } catch(e){}
+  const mSum = (arr, f) => (arr || []).reduce((a, x) => a + (+x[f] || 0), 0);
+  const todayKey = () => new Date().toLocaleDateString("en-CA", { timeZone: IST });
+  const mDate = d => d ? new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+  function moneySave(){ try { localStorage.setItem(MK, JSON.stringify(MONEY)); } catch(e){} CLOUD.putSetting("money", MONEY); renderMoney(); }
+  function renderMoney(){
+    if (!$("mGrid")) return;
+    const M = MONEY, bank = mSum(M.banks, "amount"), fd = mSum(M.fds, "amount"), stV = mSum(M.stocks, "value"), mfV = mSum(M.mfs, "value");
+    const inv = mSum(M.stocks, "invested") + mSum(M.mfs, "invested"), gain = stV + mfV - inv, net = bank + fd + stV + mfV;
+    const sip = mSum(M.sips, "amount"), emi = mSum(M.emis, "amount"), tk = todayKey(), mk = tk.slice(0, 7);
+    const spToday = (M.spends || []).filter(x => x.date === tk).reduce((a, x) => a + (+x.amount || 0), 0);
+    const spMonth = (M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk).reduce((a, x) => a + (+x.amount || 0), 0);
+    $("mSum").innerHTML = `
+      <div><div class="k">Net worth</div><div class="v num">${inr(net)}</div><div class="s">Bank ${inr(bank)} · FD ${inr(fd)}</div></div>
+      <div><div class="k">Investments now</div><div class="v num">${inr(stV + mfV)}</div><div class="s">${inv ? `<span class="${gain >= 0 ? "up" : "dn"}">${gain >= 0 ? "▲" : "▼"} ${inr(Math.abs(gain))} (${(gain / inv * 100).toFixed(1)}%)</span>` : "Stocks + mutual funds"}</div></div>
+      <div><div class="k">Monthly SIP + EMI</div><div class="v num">${inr(sip + emi)}</div><div class="s">SIP ${inr(sip)} · EMI ${inr(emi)}</div></div>
+      <div><div class="k">Spent this month</div><div class="v num">${inr(spMonth)}</div><div class="s">Today ${inr(spToday)}</div></div>`;
+    $("mGrid").innerHTML = MONEY_SECTIONS.map(sec => {
+      let rows = [...(M[sec.key] || [])];
+      if (sec.key === "spends") rows.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id.localeCompare(a.id)), rows = rows.slice(0, 40);
+      const inputs = sec.fields.map(([f, ph, t]) => `<input data-mf="${f}" placeholder="${ph}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? `type="date" value="${sec.key === "spends" ? tk : ""}"` : ""} maxlength="40">`).join("");
+      const line = x => {
+        if (sec.key === "stocks" || sec.key === "mfs") { const g = (+x.value || 0) - (+x.invested || 0);
+          return `<div><b>${esc(x.name)}</b><small>Invested ${inr(+x.invested || 0)}</small></div><div class="r"><div><span class="amt2 num" data-medit="${sec.key}:${x.id}:value" title="Tap to update value">${inr(+x.value || 0)}</span><div class="gain ${g >= 0 ? "up" : "dn"}">${g >= 0 ? "+" : "−"}${inr(Math.abs(g))}</div></div>`; }
+        const sub = sec.key === "fds" ? [x.rate ? x.rate + "%" : "", x.maturity ? "matures " + mDate(x.maturity) : ""].filter(Boolean).join(" · ")
+          : (sec.key === "sips" || sec.key === "emis") && x.day ? "on day " + x.day + " every month" : sec.key === "spends" ? mDate(x.date) : "";
+        const nm = sec.key === "spends" ? (x.name || "Spend") : x.name;
+        return `<div><b>${esc(nm)}</b>${sub ? `<small>${sub}</small>` : ""}</div><div class="r"><span class="amt2 num" data-medit="${sec.key}:${x.id}:amount" title="Tap to update">${inr(+x.amount || 0)}</span>`; };
+      const totF = sec.key === "stocks" || sec.key === "mfs" ? "value" : "amount";
+      const tot = sec.key === "spends" ? spMonth : mSum(M[sec.key], totF);
+      return `<div class="card"><h2>${sec.title}</h2>
+        <div class="mform" data-msec="${sec.key}">${inputs}<button class="btn-s" data-madd="${sec.key}">+ Add</button></div>
+        ${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
+          : `<div class="mempty">Nothing added yet.</div>`}
+        ${rows.length ? `<div class="mtot"><span>${sec.key === "spends" ? "This month" : (sec.key === "sips" || sec.key === "emis") ? "Total per month" : "Total"}</span><span class="num">${inr(tot)}</span></div>` : ""}
+      </div>`; }).join("");
+  }
+  document.addEventListener("click", e => {
+    const add = e.target.closest("[data-madd]"), del = e.target.closest("[data-mdel]"), ed = e.target.closest("[data-medit]");
+    if (add) { const k = add.dataset.madd, sec = MONEY_SECTIONS.find(x => x.key === k), box = add.parentElement, item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5) };
+      for (const [f, ph, t] of sec.fields) { const v = box.querySelector(`[data-mf="${f}"]`).value.trim(); item[f] = t === "n" ? (v === "" ? "" : +v.replace(/,/g, "")) : v; }
+      const main = k === "stocks" || k === "mfs" ? "value" : "amount";
+      if ((k !== "spends" && !item.name) || !(+item[main] > 0)) { toast("✍️", "Fill in the name and an amount first."); return; }
+      if ((k === "stocks" || k === "mfs") && item.invested === "") item.invested = item.value;
+      if (k === "spends" && !item.date) item.date = todayKey();
+      (MONEY[k] = MONEY[k] || []).push(item); moneySave(); toast("💰", `Added to <b>${sec.title.replace(/^\S+\s/, "")}</b>.`); return; }
+    if (del) { const [k, id] = del.dataset.mdel.split(":");
+      if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = "Delete?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕"; }, 2500); return; }
+      MONEY[k] = (MONEY[k] || []).filter(x => x.id !== id); moneySave(); return; }
+    if (ed) { const [k, id, f] = ed.dataset.medit.split(":"), x = (MONEY[k] || []).find(y => y.id === id); if (!x) return;
+      const v = prompt("New amount (₹) for " + (x.name || "this entry") + ":", x[f]); if (v === null) return;
+      const n = +String(v).replace(/,/g, ""); if (!(n >= 0)) return; x[f] = n; moneySave(); }
+  });
+  renderMoney();
   // ---------- tabs ----------
-  function showView(v){ v = v === "ring" || v === "loan" ? v : "iphone";
+  function showView(v){ v = ["ring", "loan", "money"].includes(v) ? v : "iphone"; $("v-money").hidden = v !== "money"; if (v === "money") renderMoney();
     $("v-iphone").hidden = v !== "iphone"; $("v-ring").hidden = v !== "ring"; $("v-loan").hidden = v !== "loan"; { const ft = document.querySelector("footer"); if (ft) ft.hidden = v !== "iphone"; }
     if (v === "loan") { const f = $("loanFrame"); if (!f.src) { f.src = "/Loan/"; f.onload = () => { try { const d = f.contentDocument, fit = () => { f.style.height = Math.max(600, d.documentElement.scrollHeight) + "px"; };
       fit(); new ResizeObserver(fit).observe(d.body); } catch(e){} }; } }
@@ -1158,7 +1248,7 @@
           batch.set(col().doc(id), { amount: d.amount, note: d.note || "", ts: d.ts }); cloudRows.push(d); n++; });
         if (skipped) toast("🧹", `Skipped <b>${skipped}</b> entr${skipped > 1 ? "ies" : "y"} already in your synced savings.`);
         if (n) await batch.commit();
-        for (const [k, val] of [["ring", RING], ["prefs", { basis }]]) { const s = await setDoc(k).get(); if (!s.exists) await setDoc(k).set(JSON.parse(JSON.stringify(val))); }
+        for (const [k, val] of [["ring", RING], ["prefs", { basis }], ["money", MONEY]]) { const s = await setDoc(k).get(); if (!s.exists) await setDoc(k).set(JSON.parse(JSON.stringify(val))); }
         const ph = await setDoc("photo").get(); let lp = null; try { lp = localStorage.getItem(PK); } catch(e){}
         if (!ph.exists && lp && lp.length < 900000) await setDoc("photo").set({ data: lp });
         if (n) toast("☁️", `Uploaded <b>${n}</b> saving${n > 1 ? "s" : ""} from this device.`);
@@ -1173,6 +1263,8 @@
       unsubs.push(setDoc("ring").onSnapshot(s => { if (!s.exists || s.metadata.hasPendingWrites) return;
         applying = true; RING = Object.assign({}, RING_DEFAULT, s.data()); try { localStorage.setItem(RK, JSON.stringify(RING)); } catch(e){}
         ringFill(); ringCalc(); applying = false; }, () => {}));
+      unsubs.push(setDoc("money").onSnapshot(s => { if (!s.exists || s.metadata.hasPendingWrites) return;
+        applying = true; MONEY = Object.assign(MONEY_BLANK(), s.data()); try { localStorage.setItem(MK, JSON.stringify(MONEY)); } catch(e){} renderMoney(); applying = false; }, () => {}));
       unsubs.push(setDoc("prefs").onSnapshot(s => { if (!s.exists || s.metadata.hasPendingWrites) return; const b = s.data().basis;
         if (b && b !== basis) { basis = b; try { localStorage.setItem(LS + "_basis", b); } catch(e){} render(); hint(); } }, () => {}));
       unsubs.push(setDoc("photo").onSnapshot(s => { if (!s.exists || s.metadata.hasPendingWrites) return; const d = s.data().data || null;
