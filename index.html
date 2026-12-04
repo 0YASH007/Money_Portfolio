@@ -395,6 +395,7 @@
   .medf input{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:11px 12px;font:500 15px Sora,sans-serif}
   .medf input[readonly]{opacity:.6}
   body.mro [data-medrow]{display:none}
+  .mcount{display:inline-block;min-width:22px;padding:1px 7px;margin-left:6px;border-radius:999px;background:rgba(143,208,255,.15);color:#cfe9ff;font-size:11px;letter-spacing:0;text-align:center;vertical-align:1px}
   .mup{position:relative;overflow:hidden;cursor:pointer} .mup input{position:absolute;inset:0;opacity:0;cursor:pointer}
   body.mro .mup{display:none}
   .mimp table{width:100%;border-collapse:collapse;font-size:13px} .mimp td,.mimp th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right} .mimp td:first-child,.mimp th:first-child{text-align:left}
@@ -1286,10 +1287,10 @@
     const spToday = (M.spends || []).filter(x => x.date === tk).reduce((a, x) => a + (+x.amount || 0), 0);
     const spMonth = (M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk).reduce((a, x) => a + (+x.amount || 0), 0);
     $("mSum").innerHTML = `
-      <div><div class="k">Net worth</div><div class="v num">${inr(net)}</div><div class="s">Bank ${inr(bank)} · FD ${inr(fd)}</div></div>
-      <div><div class="k">Investments now</div><div class="v num">${inr(stV + mfV)}</div><div class="s">${(() => { const d = [...(M.stocks || []).map(x => stDay(x.sym, x.qty)), ...(M.mfs || []).map(x => mfDay(x.code, x.units))].filter(v => v != null); if (!d.length) return ""; const t = d.reduce((a, v) => a + v, 0); return `<span class="${t >= 0 ? "up" : "dn"}">Today ${t >= 0 ? "▲" : "▼"} ${inr(Math.abs(t))}</span> · `; })()}Shares ${inr(stV)} · MF ${inr(mfV)}${invAmt ? ` · <span class="${gain >= 0 ? "up" : "dn"}">${gain >= 0 ? "▲" : "▼"} ${inr(Math.abs(gain))} (${(gain / invAmt * 100).toFixed(1)}%)</span>` : ""}</div></div>
-      <div><div class="k">Monthly SIP + EMI · your part</div><div class="v num">${inr(sip + emi)}</div><div class="s">SIP ${inr(sip)} · EMI ${inr(emi)}${emiFull > emi ? ` <span title="Full EMI incl. others' share">(full ${inr(emiFull)})</span>` : ""}</div></div>
-      <div><div class="k">Spent this month</div><div class="v num">${inr(spMonth)}</div><div class="s">Today ${inr(spToday)}</div></div>`;
+      <div><div class="k">Net worth</div><div class="v num">${inr(net)}</div><div class="s">Bank ${inr(bank)} (${(M.banks || []).length}) · FD ${inr(fd)} (${(M.fds || []).length})</div></div>
+      <div><div class="k">Investments now</div><div class="v num">${inr(stV + mfV)}</div><div class="s">${(() => { const d = [...(M.stocks || []).map(x => stDay(x.sym, x.qty)), ...(M.mfs || []).map(x => mfDay(x.code, x.units))].filter(v => v != null); if (!d.length) return ""; const t = d.reduce((a, v) => a + v, 0); return `<span class="${t >= 0 ? "up" : "dn"}">Today ${t >= 0 ? "▲" : "▼"} ${inr(Math.abs(t))}</span> · `; })()}Shares ${inr(stV)} (${(M.stocks || []).length}) · MF ${inr(mfV)} (${(M.mfs || []).length})${invAmt ? ` · <span class="${gain >= 0 ? "up" : "dn"}">${gain >= 0 ? "▲" : "▼"} ${inr(Math.abs(gain))} (${(gain / invAmt * 100).toFixed(1)}%)</span>` : ""}</div></div>
+      <div><div class="k">Monthly SIP + EMI · your part</div><div class="v num">${inr(sip + emi)}</div><div class="s">${(M.sips || []).length} SIP${(M.sips || []).length === 1 ? "" : "s"} ${inr(sip)} · ${(M.emis || []).length} EMI${(M.emis || []).length === 1 ? "" : "s"} ${inr(emi)}${emiFull > emi ? ` <span title="Full EMI incl. others' share">(full ${inr(emiFull)})</span>` : ""}</div></div>
+      <div><div class="k">Spent this month</div><div class="v num">${inr(spMonth)}</div><div class="s">Today ${inr(spToday)} · ${(M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk).length} spends this month</div></div>`;
     $("mNote").textContent = [liveFresh() ? "Shares: live, about 15 min delayed · updated " + liveTime() + " (NIFTY 500; others use the last close)" : PX.st ? "Share prices: NSE close of " + mDate(PX.st.date) : "", PX.mf ? "MF NAV: as of " + mDate(PX.mf.date) + " (funds publish NAV once a day)" : ""].filter(Boolean).join(" · ");
     let LSUM = null; try { LSUM = JSON.parse(localStorage.getItem("homeloan_summary") || "null"); } catch(e){}
     const loanCard = LSUM && !document.body.classList.contains("mro") ? (() => { const L2 = LSUM, H = L2.house, rp = L2.sanctioned ? Math.min(100, L2.repaid / L2.sanctioned * 100) : 0;
@@ -1342,7 +1343,8 @@
       const tot = sec.key === "spends" ? spMonth : (M[sec.key] || []).reduce((a, x) => a + itemValue(sec.key, x), 0);
       const myEmi = sec.key === "emis" ? (M.emis || []).reduce((a, x) => a + myPart(x), 0) : 0;
       const up = sec.key === "stocks" || sec.key === "mfs" ? `<span class="btn-s mup">⬆ Upload file<input type="file" accept=".csv,.xlsx,.xls" data-mup="${sec.key}" aria-label="Upload portfolio file"></span>` : "";
-      return `<div class="card"><h2>${sec.title}${up}</h2>
+      const cnt = allCount ? ` <span class="mcount">${allCount}</span>` : "";
+      return `<div class="card"><h2><span>${sec.title}${cnt}</span>${up}</h2>
         <div class="mform" data-msec="${sec.key}">${inputs}<button class="btn-s" data-madd="${sec.key}">+ Add</button></div>
         ${sec.key === "fds" ? `<div class="mhint">Start date = the day you opened the FD · Maturity date = the day it ends and pays out (both are on your FD receipt).</div>` : ""}
         ${LISTED.includes(sec.key) && allCount > 1 ? `<div class="mtools"><input data-msearch="${sec.key}" placeholder="🔎 Search ${sec.key === "banks" ? "banks" : sec.key === "stocks" ? "shares" : "funds"}…" value="${esc((MUI[sec.key] || {}).q || "")}">
@@ -1350,12 +1352,12 @@
           ${rows.length < allCount ? `<div class="mempty" style="padding:2px 2px 6px">Showing ${rows.length} of ${allCount}</div>` : ""}` : ""}
         <div class="mlist">${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-medrow="${sec.key}:${x.id}" title="Edit">✎</button><button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
           : `<div class="mempty">${allCount ? "No match." : "Nothing added yet."}</div>`}</div>
-        ${rows.length ? `<div class="mtot"><span>${sec.key === "spends" ? "This month" : (sec.key === "sips" || sec.key === "emis") ? "Total per month" : "Total"}</span><span class="num">${inr(tot)}</span></div>` : ""}
+        ${rows.length ? `<div class="mtot"><span>${sec.key === "spends" ? `This month · ${(M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk).length} spends` : `${(sec.key === "sips" || sec.key === "emis") ? "Total per month" : "Total"} · ${allCount} ${{ banks: "account", fds: "FD", stocks: "holding", mfs: "fund", sips: "SIP", emis: "EMI" }[sec.key]}${allCount === 1 ? "" : "s"}`}</span><span class="num">${inr(tot)}</span></div>` : ""}
         ${sec.key === "emis" && rows.some(x => emiProg(x)) ? (() => { const gs = rows.map(emiProg).filter(Boolean), T = gs.reduce((a, g) => a + g.target, 0), P = gs.reduce((a, g) => a + g.paid, 0);
           return `<div class="mtot" style="font-weight:600;padding-top:4px"><span>All EMIs: completed / target</span><span class="num">${inr(P)} / ${inr(T)}</span></div><div class="mbar2" style="max-width:none"><i style="width:${T ? P / T * 100 : 0}%"></i></div>`; })() : ""}
         ${sec.key === "emis" && rows.length && myEmi < tot ? `<div class="mtot" style="font-weight:600;padding-top:4px"><span>Your part per month</span><span class="num up">${inr(myEmi)}</span></div>` : ""}
         ${sec.key === "fds" && rows.some(x => fdCalc(x)) ? `<div class="mtot" style="font-weight:600;padding-top:4px"><span>Total interest at maturity</span><span class="num up">${inr(rows.reduce((a, x) => a + ((fdCalc(x) || {}).total || 0), 0))}</span></div>` : ""}
-      </div>`; }).join("").replace('<div class="card"><h2>🏷️ EMIs', loanCard + '<div class="card"><h2>🏷️ EMIs');
+      </div>`; }).join("").replace('<div class="card"><h2><span>🏷️ EMIs', loanCard + '<div class="card"><h2><span>🏷️ EMIs');
   }
   document.addEventListener("click", e => {
     const add = e.target.closest("[data-madd]"), del = e.target.closest("[data-mdel]"), ed = e.target.closest("[data-medit]");
