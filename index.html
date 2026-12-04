@@ -1174,11 +1174,12 @@
     { key: "spends", title: "🧾 Daily spends", fields: [["date", "Date", "d"], ["amount", "Spent ₹", "n"], ["name", "On what?"]] }
   ];
   const BANKS = ["HDFC Bank","ICICI Bank","State Bank of India","Axis Bank","Kotak Mahindra Bank","Bank of Baroda","Punjab National Bank","Union Bank of India","Canara Bank","UCO Bank","Bank of India","Central Bank of India","Indian Bank","Indian Overseas Bank","IDBI Bank","IDFC FIRST Bank","IndusInd Bank","Yes Bank","Federal Bank","RBL Bank","AU Small Finance Bank","Bandhan Bank","DBS Bank","Standard Chartered","HSBC","Citi","Saraswat Bank","Cosmos Bank","SVC Bank","Abhyudaya Bank","NKGSB Bank","TJSB Bank","Bank of Maharashtra","Punjab & Sind Bank","Karnataka Bank","South Indian Bank","Karur Vysya Bank","City Union Bank","Jana Small Finance Bank","Equitas Small Finance Bank","Ujjivan Small Finance Bank","Paytm Payments Bank","Airtel Payments Bank","India Post Payments Bank","Post Office"];
-  let PX = { st: null, mf: null, mfMap: null, loading: null };
+  let PX = { st: null, mf: null, mfMap: null, live: null, loading: null };
   async function loadPrices(force){
     if (PX.loading && !force) return PX.loading;
     PX.loading = (async () => {
       try { const j = await getJSON("stocks.json?t=" + Math.floor(Date.now() / 6e5)); if (j && j.p) PX.st = j; } catch(e){}
+      try { const j = await getJSON("live.json?t=" + Math.floor(Date.now() / 6e4)); if (j && j.p) PX.live = j; } catch(e){}
       try { const j = await getJSON("mf.json?t=" + Math.floor(Date.now() / 6e5)); if (j && j.s) { PX.mf = j; PX.mfMap = new Map(j.s.map(x => [x[0], x])); } } catch(e){}
       renderMoney(); })();
     return PX.loading; }
@@ -1201,7 +1202,11 @@
     const startsIn = st > now ? Math.max(0, (st.getFullYear() - now.getFullYear()) * 12 + st.getMonth() - now.getMonth()) : 0;
     return { n, done, left: n - done, pct: done / n * 100, target: amt * n, paid: amt * done, end, started: st <= now, startsIn }; }
   const myPart = x => { const sh = x.share === "" || x.share == null ? 100 : Math.min(100, Math.max(0, +x.share)); return (+x.amount || 0) * sh / 100; };
-  const stPrice = sym => PX.st && PX.st.p[sym] ? +PX.st.p[sym] : 0;
+  const liveFresh = () => { if (!PX.live || !PX.live.t) return false; const ld = new Date(PX.live.t * 1000).toLocaleDateString("en-CA", { timeZone: IST }); return !PX.st || ld >= PX.st.date; };
+  const stLive = sym => liveFresh() && PX.live.p[sym] ? PX.live.p[sym] : null;
+  const stPrice = sym => { const l = stLive(sym); return l ? +l[0] : PX.st && PX.st.p[sym] ? +PX.st.p[sym] : 0; };
+  const stDay = (sym, qty) => { const l = stLive(sym); return l && +l[1] ? (l[0] - l[1]) * (+qty || 0) : null; };
+  const liveTime = () => new Date(PX.live.t * 1000).toLocaleString("en-IN", { timeZone: IST, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const mfRow = code => PX.mfMap ? PX.mfMap.get(+code) : null;
   function itemValue(k, x){
     if (k === "stocks") { const p = stPrice(x.sym); return p && +x.qty ? p * +x.qty : (+x.value || 0); }
@@ -1236,10 +1241,10 @@
     const spMonth = (M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk).reduce((a, x) => a + (+x.amount || 0), 0);
     $("mSum").innerHTML = `
       <div><div class="k">Net worth</div><div class="v num">${inr(net)}</div><div class="s">Bank ${inr(bank)} · FD ${inr(fd)}</div></div>
-      <div><div class="k">Investments now</div><div class="v num">${inr(stV + mfV)}</div><div class="s">Shares ${inr(stV)} · MF ${inr(mfV)}${invAmt ? ` · <span class="${gain >= 0 ? "up" : "dn"}">${gain >= 0 ? "▲" : "▼"} ${inr(Math.abs(gain))} (${(gain / invAmt * 100).toFixed(1)}%)</span>` : ""}</div></div>
+      <div><div class="k">Investments now</div><div class="v num">${inr(stV + mfV)}</div><div class="s">${(() => { const d = (M.stocks || []).map(x => stDay(x.sym, x.qty)).filter(v => v != null); if (!d.length) return ""; const t = d.reduce((a, v) => a + v, 0); return `<span class="${t >= 0 ? "up" : "dn"}">Today ${t >= 0 ? "▲" : "▼"} ${inr(Math.abs(t))}</span> · `; })()}Shares ${inr(stV)} · MF ${inr(mfV)}${invAmt ? ` · <span class="${gain >= 0 ? "up" : "dn"}">${gain >= 0 ? "▲" : "▼"} ${inr(Math.abs(gain))} (${(gain / invAmt * 100).toFixed(1)}%)</span>` : ""}</div></div>
       <div><div class="k">Monthly SIP + EMI · your part</div><div class="v num">${inr(sip + emi)}</div><div class="s">SIP ${inr(sip)} · EMI ${inr(emi)}${emiFull > emi ? ` <span title="Full EMI incl. others' share">(full ${inr(emiFull)})</span>` : ""}</div></div>
       <div><div class="k">Spent this month</div><div class="v num">${inr(spMonth)}</div><div class="s">Today ${inr(spToday)}</div></div>`;
-    $("mNote").textContent = [PX.st ? "Share prices: NSE close of " + mDate(PX.st.date) : "", PX.mf ? "MF NAV: as of " + mDate(PX.mf.date) : ""].filter(Boolean).join(" · ");
+    $("mNote").textContent = [liveFresh() ? "Shares: live, about 15 min delayed · updated " + liveTime() + " (NIFTY 500; others use the last close)" : PX.st ? "Share prices: NSE close of " + mDate(PX.st.date) : "", PX.mf ? "MF NAV: as of " + mDate(PX.mf.date) + " (funds publish NAV once a day)" : ""].filter(Boolean).join(" · ");
     let LSUM = null; try { LSUM = JSON.parse(localStorage.getItem("homeloan_summary") || "null"); } catch(e){}
     const loanCard = LSUM && !document.body.classList.contains("mro") ? (() => { const L2 = LSUM, H = L2.house, rp = L2.sanctioned ? Math.min(100, L2.repaid / L2.sanctioned * 100) : 0;
       const nd = L2.nextDate ? new Date(L2.nextDate + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "";
@@ -1257,7 +1262,8 @@
         if (sec.key === "stocks" || sec.key === "mfs") { const v = itemValue(sec.key, x), g = v - (+x.invested || 0);
           let sub = "", live = false;
           if (sec.key === "stocks" && x.sym) { const p = stPrice(x.sym); live = !!p;
-            sub = p ? `${+x.qty} × ₹${p.toLocaleString("en-IN")} · close ${mDate(PX.st.date)}` : `${+x.qty || 0} shares · price loading…`; }
+            const dc = stDay(x.sym, x.qty), l = stLive(x.sym);
+            sub = p ? `${+x.qty} × ₹${p.toLocaleString("en-IN")} · ${l ? "live " + liveTime() : "close " + mDate(PX.st.date)}` + (dc != null ? `</small><small class="${dc >= 0 ? "up" : "dn"}">Today ${dc >= 0 ? "▲" : "▼"} ${inr(Math.abs(dc))} (${(l[1] ? (l[0] - l[1]) / l[1] * 100 : 0).toFixed(2)}%)` : "") : `${+x.qty || 0} shares · price loading…`; }
           else if (sec.key === "mfs" && x.code) { const r = mfRow(x.code); live = !!r;
             sub = r ? `${(+x.units).toLocaleString("en-IN", { maximumFractionDigits: 3 })} units × NAV ₹${r[2]} · ${r[3]}` : `${+x.units || 0} units · NAV loading…`; }
           else sub = "Value entered by you";
@@ -1318,6 +1324,7 @@
       const n = +String(v).replace(/,/g, ""); if (!(n >= 0)) return; x[f] = n; moneySave(); }
   });
   renderMoney();
+  setInterval(() => { const v = $("v-money"); if (v && !v.hidden && !document.hidden) loadPrices(true); }, 5 * 60 * 1000);
   // ---------- tabs ----------
   function showView(v){ v = ["ring", "loan", "money"].includes(v) ? v : "iphone"; $("v-money").hidden = v !== "money"; if (v === "money") { renderMoney(); loadPrices(true); }
     if (v === "loan") setTimeout(() => { try { renderMoney(); } catch(e){} }, 4000);

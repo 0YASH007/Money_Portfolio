@@ -33,27 +33,37 @@ if len(syms) < 400:
 print("symbols:", len(syms))
 
 
+YUA = {"User-Agent": "iphone-18-funded-rate-bot/1.0 (+https://github.com/0YASH007/iphone-18-funded)", "Accept": "application/json"}
+ERRS = []
+
+
+def yget(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=YUA), timeout=20) as r:
+        return r.read()
+
+
 def one(sym):
     q = urllib.parse.quote(sym + ".NS")
-    for host in ("query1", "query2"):
+    for host in ("query1", "query2", "query1"):
         try:
-            j = json.loads(fetch(f"https://{host}.finance.yahoo.com/v8/finance/chart/{q}?interval=5m&range=1d"))
+            j = json.loads(yget(f"https://{host}.finance.yahoo.com/v8/finance/chart/{q}?interval=5m&range=1d"))
             m = j["chart"]["result"][0]["meta"]
             p, pc, t = float(m["regularMarketPrice"]), float(m.get("chartPreviousClose") or m.get("previousClose") or 0), int(m.get("regularMarketTime") or 0)
             if p > 0:
                 return sym, [round(p, 2), round(pc, 2), t]
-        except Exception:
-            time.sleep(0.3)
+        except Exception as e:
+            if len(ERRS) < 5: ERRS.append(f"{sym}: {e}")
+            time.sleep(1.0)
     return sym, None
 
 
 import urllib.parse
 out, newest = {}, 0
-with ThreadPoolExecutor(max_workers=12) as ex:
+with ThreadPoolExecutor(max_workers=6) as ex:
     for sym, v in ex.map(one, syms):
         if v:
             out[sym] = v; newest = max(newest, v[2])
-print("prices:", len(out))
+print("prices:", len(out)); print("errors:", ERRS)
 if len(out) > 100:
     data = {"t": newest, "at": int(time.time()), "source": "Yahoo Finance (≈15 min delay)", "p": dict(sorted(out.items()))}
     try:
