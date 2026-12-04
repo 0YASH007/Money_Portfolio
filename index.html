@@ -519,7 +519,7 @@
     <div class="saved-big">
       <div class="k">Saved so far</div>
       <div class="v num" id="sSaved">₹0</div>
-      <div class="of">of <b class="num" id="target">₹—</b> · <span id="sSavedUsd">$0</span></div>
+      <div class="of">of <b class="num" id="target">₹—</b></div>
     </div>
   </section>
   </div><div class="rcol">
@@ -528,27 +528,12 @@
     <div class="hcard left">
       <div class="hk">🎯 Still needed</div>
       <div class="hv num" id="sLeft">₹0</div>
-      <div class="hs"><span id="sLeftUsd">$0</span> · <span id="sLeftPct">100%</span> of the goal left</div>
+      <div class="hs"><span id="sLeftPct">100%</span> of the goal left</div>
     </div>
     <div class="hcard rate">
-      <div class="hk rfrow">💱 1 USD = INR today<button class="rf" id="rfBtn" title="Refresh rates" aria-label="Refresh rates">↻</button></div>
-      <div class="duo">
-        <div class="col" id="colMarket">
-          <div class="ck">📈 Market <span class="live"><i></i>AUTO</span></div>
-          <div class="hv num" id="sRate">₹—</div>
-          <div class="cs"><span id="sRateChg"></span><span id="sRateDate">—</span></div>
-          <div class="use">🎯 Your target</div>
-        </div>
-        <div class="col mc" id="colMc">
-          <div class="ck">💳 Mastercard</div>
-          <div class="hv num" id="mcRate">₹—</div>
-          <div class="cs"><span id="mcDate"></span></div>
-          <div><span class="live mcb" id="mcBadge"><i></i>DAILY</span></div>
-          <div class="use">🎯 Your target</div>
-        </div>
-      </div>
-      <div class="duodiff" id="rateDiff"></div>
-      <div class="rft" id="rfTime"></div>
+      <div class="hk">📱 Target</div>
+      <div class="hv num" id="target2">₹1,32,000</div>
+      <div class="hs">iPhone 18 Pro Max · 256 GB · Glacier Blue</div>
     </div>
   </div>
   <div class="reveal pace">
@@ -556,19 +541,9 @@
     <div><div class="pk">At this pace you'll get it by</div><div class="pv" id="sEta">—</div></div>
     <div class="pr"><div id="sAvg">need 2+ deposits</div><div id="sDeposits">0 deposits</div></div>
   </div>
-  <div class="reveal gold">
-    <div class="gh"><span>🪙 Gold today · 1 gram</span><button class="rf gold-rf" id="gRfBtn" title="Refresh gold" aria-label="Refresh gold">↻</button></div>
-    <small class="gmeta" id="gMeta">India · for info</small>
-    <div class="gk">
-      <div><span>24K</span><b class="num" id="g24">₹—</b><i>99.9%</i></div>
-      <div><span>22K</span><b class="num" id="g22">₹—</b><i>91.6%</i></div>
-      <div><span>18K</span><b class="num" id="g18">₹—</b><i>75%</i></div>
-    </div>
-    <div class="gfun" id="gFun"></div>
-  </div>
 
   <div class="grid">
-    <div class="reveal card">
+    <div class="reveal card span2">
       <h2>Add money
         <span class="seg"><button class="on" id="modeAdd">Save</button><button id="modeTake">Withdraw</button></span>
       </h2>
@@ -581,25 +556,6 @@
       <div class="hint" id="hint"></div>
     </div>
 
-    <div class="reveal card rcpt">
-      <h2>Price breakdown <button class="btn-s" id="editRate">✎ Edit rate</button></h2>
-      <div class="basis"><span>Target uses</span><span class="seg"><button id="bMarket" class="on">Market rate</button><button id="bMc">💳 Mastercard</button></span></div>
-      <div class="line"><span>iPhone 18 Pro Max 256 GB</span><span class="num">$1,299.00</span></div>
-      <div class="line"><span>Tax (9%)</span><span class="num">$116.91</span></div>
-      <div class="line" style="border:0"><span>Total</span><span class="num"><b>$1,415.91</b></span></div>
-      <div class="target-box">
-        <div class="k">Target in rupees today</div>
-        <div class="v num" id="target2">₹—</div>
-        <div class="r"><span id="rateTxt">1 USD = ₹—</span><span id="rateDate">—</span></div>
-      </div>
-      <div class="cmp">
-        <div><span>📈 Market rate</span><b class="num" id="tMarket">₹—</b></div>
-        <div><span>💳 Mastercard rate</span><b class="num" id="tMc">₹—</b></div>
-        <small id="tDiff"></small>
-      </div>
-      <div class="delta" id="delta"></div>
-      <svg class="spark" id="spark" viewBox="0 0 300 56" preserveAspectRatio="none"></svg>
-    </div>
 
     <div class="reveal card span2">
       <h2>Milestones <button class="btn-s" id="soundBtn">🔊 Sound on</button></h2>
@@ -653,7 +609,7 @@
       <div class="rg-note" id="rgNote"></div>
     </div>
   </div>
-  <footer>Target = $1,299 × 1.09 = $1,415.91, converted at the latest USD→INR rate (fetched live when you open the page).<br>Your bank or card may add a markup — tap “Edit rate” to use its exact rate.</footer>
+  <footer>Target: a fixed ₹1,32,000 for the iPhone 18 Pro Max (256 GB, Glacier Blue).</footer>
 </div>
 
 <div class="overlay" id="mileOv"><div class="modal">
@@ -752,19 +708,15 @@
   let MC = { usdInr: 92.71, date: "2026-11-22" }, basis = "market";
   try { const m = JSON.parse(localStorage.getItem(LS + "_mc") || "null"); if (m && +m.usdInr > 0) MC = m; basis = localStorage.getItem(LS + "_basis") || "market"; } catch(e){}
   const effRate = () => basis === "mc" ? MC.usdInr : state.rate.usdInr;
-  const target = () => USD_TOTAL * effRate();
+  const TARGET_INR = 132000;
+  const target = () => TARGET_INR;
   const saved = () => state.deposits.reduce((a, d) => a + (+d.amount || 0), 0);
   function render(){
     const T = target(), S = Math.max(0, saved()), L = Math.max(0, T - S);
     const pct = Math.min(100, T ? S / T * 100 : 0);
     countTo("sSaved", S, inr); countTo("sLeft", L, v => L > 0 ? inr(v) : "Done 🎉");
     $("target").textContent = inr(T); $("target2").textContent = inr(T);
-    $("sSavedUsd").textContent = "≈ " + usd(S / effRate());
-    $("sLeftUsd").textContent = "≈ " + usd(L / effRate());
     $("sLeftPct").textContent = (100 - pct).toFixed(pct > 0 && pct < 100 ? 1 : 0) + "%";
-    const rr = state.rates, prevR = rr.length >= 2 ? rr[rr.length - 2] : null;
-    if (prevR) { const dch = state.rate.usdInr - prevR.usdInr;
-      $("sRateChg").innerHTML = Math.abs(dch) < .005 ? "" : `<span class="chg ${dch < 0 ? "down" : "up"}">${dch < 0 ? "▼" : "▲"} ₹${Math.abs(dch).toFixed(2)}</span>`; }
     countTo("pct", pct, v => (v >= 10 || v === 0 ? Math.floor(v) : v.toFixed(1)) + "%");
 
     // ring + knob + liquid
@@ -774,24 +726,6 @@
     $("bubbles").style.height = Math.max(0, pct - 1) + "%"; $("bubbles").style.setProperty("--h", Math.max(40, pct * 3) + "px");
     $("phColor").style.clipPath = `inset(${100 - pct}% 0 0 0)`; $("phLine").style.top = `calc(${100 - pct}% - 1px)`; $("phLine").style.opacity = pct > 0 && pct < 100 ? 1 : 0;
     $("liquid").setAttribute("transform", `translate(0,${200 - pct / 100 * 196 - (pct > 0 ? 4 : 0)})`);
-
-    // rate
-    $("sRate").textContent = "₹" + state.rate.usdInr.toFixed(2);
-    $("sRateDate").textContent = state.rate.source === "manual" ? "Your rate · " + fmtDate(state.rate.date) : refStamp() + (state.rate.source ? " · " + state.rate.source : "");
-    $("rateTxt").textContent = (basis === "mc" ? "💳 Mastercard · " : "") + "1 USD = ₹" + effRate().toFixed(2);
-    $("mcRate").textContent = "₹" + MC.usdInr.toFixed(2); $("mcDate").textContent = MC.date ? "Rate for " + fmtDate(MC.date) : "";
-    { const todayIST = new Date().toLocaleDateString("en-CA", { timeZone: IST }), y = new Date(Date.now() - 864e5).toLocaleDateString("en-CA", { timeZone: IST });
-      const latest = MC.date && MC.date >= y; const b = $("mcBadge");
-      b.innerHTML = latest ? "<i></i>UPDATED FOR THE DAY" : "<i></i>WAITING FOR NEW RATE"; b.classList.toggle("wait", !latest); }
-    $("colMarket").classList.toggle("used", basis !== "mc"); $("colMc").classList.toggle("used", basis === "mc");
-    { const rd = MC.usdInr - state.rate.usdInr; $("rateDiff").innerHTML = Math.abs(rd) < .005 ? "Both rates are the same today."
-        : `Mastercard is <b>₹${Math.abs(rd).toFixed(2)}</b> per dollar ${rd < 0 ? "cheaper" : "costlier"} · <b>${inr(Math.abs(rd) * USD_TOTAL)}</b> on the phone`; }
-    $("colMarket").onclick = () => basis === "mc" && setBasis("market"); $("colMc").onclick = () => basis !== "mc" && setBasis("mc");
-    const tM = USD_TOTAL * state.rate.usdInr, tC = USD_TOTAL * MC.usdInr, df = tC - tM;
-    $("tMarket").textContent = inr(tM); $("tMc").textContent = inr(tC);
-    $("tDiff").textContent = Math.abs(df) < 1 ? "Both rates give the same target." : `Mastercard is ${inr(Math.abs(df))} ${df > 0 ? "costlier" : "cheaper"} than the market rate · bank forex markup not included`;
-    $("bMarket").classList.toggle("on", basis !== "mc"); $("bMc").classList.toggle("on", basis === "mc");
-    $("rateDate").textContent = basis === "mc" ? (MC.date ? "Rate of " + fmtDate(MC.date) : "") : (state.rate.date ? "Updated " + fmtDate(state.rate.date) : "");
 
     // streak / eta
     const pos = state.deposits.filter(d => d.amount > 0);
@@ -809,7 +743,7 @@
       w = reached / (MILESTONES.length - 1) + (nx ? (pct - MILESTONES[reached].p) / (nx.p - MILESTONES[reached].p) / (MILESTONES.length - 1) : 0); }
     $("trackFill").style.width = Math.min(100, w * 100) + "%";
 
-    renderDelta(T); renderSpark(); renderList(); if (typeof renderGold === "function" && GOLD !== undefined) try { renderGold(); } catch(e){}
+    renderList();
   }
 
   function renderDelta(T){
@@ -901,7 +835,7 @@
   $("soundBtn").onclick = () => { soundOn = !soundOn; $("soundBtn").textContent = soundOn ? "🔊 Sound on" : "🔈 Sound off"; try { localStorage.setItem(LS + "_sound", soundOn ? "on" : "off"); } catch(e){} };
   $("soundBtn").textContent = soundOn ? "🔊 Sound on" : "🔈 Sound off";
 
-  $("editRate").onclick = () => { $("rateInput").value = state.rate.usdInr.toFixed(2); $("rateOv").classList.add("show"); setTimeout(() => $("rateInput").focus(), 60); };
+  if ($("editRate")) $("editRate").onclick = () => { $("rateInput").value = state.rate.usdInr.toFixed(2); $("rateOv").classList.add("show"); setTimeout(() => $("rateInput").focus(), 60); };
   $("rateCancel").onclick = () => $("rateOv").classList.remove("show");
   $("rateSave").onclick = async () => {
     const r = parseFloat($("rateInput").value); if (!(r > 40 && r < 200)) { shake($("rateInput")); return; }
@@ -1035,24 +969,12 @@
     return true;
   }
   let quietNext = false, lastRefresh = 0, refreshing = false;
-  async function refreshRates(manual){
-    if (mode === "db" || refreshing) return; refreshing = true; $("rfBtn").classList.add("spin"); $("gRfBtn").classList.add("spin");
-    quietNext = !!manual;
-    const ok = await fetchLiveRate(!!manual).catch(() => false); await fetchMastercard().catch(() => {}); await fetchGold().catch(() => {});
-    quietNext = false;
-    refreshing = false; $("rfBtn").classList.remove("spin"); $("gRfBtn").classList.remove("spin");
-    if (ok !== false) { lastRefresh = Date.now(); REFRESHED_AT = lastRefresh; render(); showRefreshed(); }
-    if (manual) toast(ok !== false ? "✅" : "⚠️", ok !== false
-      ? `Refreshed <b>${fullStamp(lastRefresh)}</b><br>📈 Market <b>₹${state.rate.usdInr.toFixed(2)}</b> <small>(${state.rate.source})</small> · 💳 Mastercard <b>₹${MC.usdInr.toFixed(2)}</b>` + (GOLD ? ` · 🪙 24K <b>${inr(GOLD.k24)}</b>/g` : "")
-      : "Couldn't reach the rate service. Showing the last saved rate.");
-  }
+  async function refreshRates(){ if (refreshing) return; refreshing = true; await fetchGold().catch(() => {}); refreshing = false; }
   function fullStamp(t){ const d = new Date(t); return d.toLocaleDateString("en-IN", { timeZone: IST, day: "numeric", month: "short", year: "numeric" }) + ", " + d.toLocaleTimeString("en-IN", { timeZone: IST, hour: "numeric", minute: "2-digit", second: "2-digit" }) + " IST"; }
   function showRefreshed(){ if (!lastRefresh) return; $("rfTime").textContent = "🔄 Last refreshed: " + fullStamp(lastRefresh); }
-  $("rfBtn").onclick = () => refreshRates(true);
-  setTimeout(() => { const g = $("gRfBtn"); if (g) g.onclick = () => refreshRates(true); }, 0);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastRefresh > 20000) refreshRates(false); });
   addEventListener("pageshow", e => { if (e.persisted) refreshRates(false); });
-  setInterval(() => { if (!document.hidden) refreshRates(false); }, 60 * 1000);
+  setInterval(() => { if (!document.hidden) refreshRates(false); }, 15 * 60 * 1000);
 
   // ---------- backup / restore (data lives in this browser) ----------
   $("bkExport").onclick = () => {
@@ -1103,7 +1025,7 @@
   // ---------- Mastercard rate ----------
   function setBasis(b){ basis = b; try { localStorage.setItem(LS + "_basis", b); } catch(e){} CLOUD.putSetting("prefs", { basis: b }); render(); hint();
     toast(b === "mc" ? "💳" : "📈", `Target now uses the <b>${b === "mc" ? "Mastercard" : "market"}</b> rate: <b>${inr(target())}</b>.`); }
-  $("bMarket").onclick = () => setBasis("market"); $("bMc").onclick = () => setBasis("mc");
+
   function setMC(m){ if (!m || !(+m.usdInr > 0)) return; MC = { usdInr: +(+m.usdInr).toFixed(2), date: m.date || "" }; try { localStorage.setItem(LS + "_mc", JSON.stringify(MC)); } catch(e){} render(); hint(); }
   async function fetchMastercard(){
     try { const j = await getJSON("mastercard.json?t=" + Date.now()); if (j) setMC(j); } catch(e){}
@@ -1113,7 +1035,7 @@
   // ---------- gold (for info) ----------
   let GOLD = null;
   try { GOLD = JSON.parse(localStorage.getItem(LS + "_gold") || "null"); } catch(e){}
-  function renderGold(){
+  function renderGold(){ if (!$("g24")) return;
     if (!GOLD || !(+GOLD.k24 > 0)) { $("gMeta").textContent = "India · for info · loading…"; return; }
     $("g24").textContent = inr(GOLD.k24); $("g22").textContent = inr(GOLD.k22); $("g18").textContent = inr(GOLD.k18);
     $("gMeta").textContent = "India · " + refStamp() + (GOLD.source ? " · " + GOLD.source : "");
