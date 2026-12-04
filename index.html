@@ -1451,11 +1451,13 @@
     isin: ["isin", "isin code"],
     qty: ["qty", "quantity", "qty available", "available qty", "total quantity", "shares", "no of shares", "units", "balance units", "closing balance units", "unit balance", "current units"],
     avg: ["avg cost", "avg price", "average price", "average buy price", "avg buy price", "buy avg", "buy average", "average cost", "avg nav", "average nav", "purchase nav", "cost price"],
+    cur: ["cur val", "current value", "present value", "market value", "closing value", "current market value", "value"],
+    ltp: ["ltp", "closing price", "last price", "cmp", "current price", "market price", "nav", "current nav", "latest nav"],
     inv: ["invested", "invested value", "investment", "investment value", "invested amount", "amount invested", "buy value", "cost value", "total cost", "purchase value", "cost"] };
   function findHeader(rows){
     for (let i = 0; i < Math.min(rows.length, 40); i++) { const h = rows[i].map(normH), has = k => COLS[k].findIndex(c => h.includes(c));
       const idx = k => { for (const c of COLS[k]) { const j = h.indexOf(c); if (j >= 0) return j; } return -1; };
-      if (idx("qty") >= 0 && (idx("name") >= 0 || idx("isin") >= 0)) return { at: i, name: idx("name"), isin: idx("isin"), qty: idx("qty"), avg: idx("avg"), inv: idx("inv") }; }
+      if (idx("qty") >= 0 && (idx("name") >= 0 || idx("isin") >= 0)) return { at: i, name: idx("name"), isin: idx("isin"), qty: idx("qty"), avg: idx("avg"), inv: idx("inv"), cur: idx("cur"), ltp: idx("ltp") }; }
     return null; }
   const tok = s => String(s || "").toLowerCase().replace(/\b(ltd|limited|the|plan|option|fund|scheme|growth|direct|regular|india|of|and|&)\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
   async function matchStock(name, isin){
@@ -1483,22 +1485,31 @@
       for (const r of rows.slice(h.at + 1)) { const name = h.name >= 0 ? String(r[h.name] || "").trim() : "", isin = h.isin >= 0 ? String(r[h.isin] || "").trim().toUpperCase() : "";
         const qty = numv(r[h.qty]); if (!(qty > 0) || (!name && !isin) || /^total/i.test(name)) continue;
         const inv = h.inv >= 0 && numv(r[h.inv]) > 0 ? numv(r[h.inv]) : h.avg >= 0 && numv(r[h.avg]) > 0 ? Math.round(numv(r[h.avg]) * qty * 100) / 100 : 0;
-        if (k === "stocks") { const sym = await matchStock(name, isin); items.push({ raw: name || isin, sym, qty, invested: inv }); }
-        else { const code = await matchFund(name, isin), row = code ? mfRow(code) : null; items.push({ raw: name || isin, code, fname: row ? row[1] : "", units: qty, invested: inv }); } }
+        const fileVal = h.cur >= 0 && numv(r[h.cur]) > 0 ? numv(r[h.cur]) : h.ltp >= 0 && numv(r[h.ltp]) > 0 ? numv(r[h.ltp]) * qty : 0;
+        if (k === "stocks") { const sym = await matchStock(name, isin), same = sym && items.find(y => y.sym === sym);
+          if (same) { same.qty += qty; same.invested = (same.invested || 0) + inv; same.merged = (same.merged || 1) + 1; }   // same share in two demat accounts / two rows
+          else items.push({ raw: name || isin, sym, qty, invested: inv, fileVal }); }
+        else { const code = await matchFund(name, isin), row = code ? mfRow(code) : null, same = code && items.find(y => +y.code === +code);
+          if (same) { same.units += qty; same.invested = (same.invested || 0) + inv; same.merged = (same.merged || 1) + 1; }
+          else items.push({ raw: name || isin, code, fname: row ? row[1] : "", units: qty, invested: inv, fileVal }); } }
       if (!items.length) { toast("⚠️", "No holdings with a quantity were found in this file."); return; }
       IMP = { k, items }; showImport(); }
     catch(err){ toast("⚠️", "Couldn't read that file: " + esc(err.message || err)); } });
-  function showImport(){ const { k, items } = IMP, ok = items.filter(x => k === "stocks" ? x.sym : x.code);
+  function showImport(){ const { k, items } = IMP, ok = items.filter(x => (k === "stocks" ? x.sym : x.code) || x.fileVal), merged = items.reduce((a, x) => a + ((x.merged || 1) - 1), 0),
+      manual = items.filter(x => !(k === "stocks" ? x.sym : x.code) && x.fileVal).length, skipped = items.length - ok.length;
     $("mImpTitle").firstChild.textContent = (k === "stocks" ? "Import shares" : "Import mutual funds") + " ";
-    $("mImpBody").innerHTML = `<p style="font-size:13px;color:var(--muted);margin:0 0 8px">Found <b>${items.length}</b> holdings · <b>${ok.length}</b> matched to live prices${items.length - ok.length ? ` · <span class="bad">${items.length - ok.length} not matched (skipped)</span>` : ""}.</p>
+    $("mImpBody").innerHTML = `<p style="font-size:13px;color:var(--muted);margin:0 0 8px">Found <b>${items.length + merged}</b> rows → <b>${items.length}</b> holdings${merged ? ` (${merged} duplicate row${merged > 1 ? "s" : ""} of the same ${k === "stocks" ? "share" : "fund"} combined)` : ""} · <b>${ok.length - manual}</b> matched to live prices${manual ? ` · <b>${manual}</b> not found in the market list, added with the value from your file` : ""}${skipped ? ` · <span class="bad">${skipped} skipped (no match and no value in the file)</span>` : ""}.</p>
       <table><thead><tr><th>${k === "stocks" ? "Share" : "Fund"}</th><th>${k === "stocks" ? "Qty" : "Units"}</th><th>Value now</th></tr></thead><tbody>` +
       items.map(x => { const v = k === "stocks" ? (x.sym ? stPrice(x.sym) * x.qty : 0) : (x.code && mfRow(x.code) ? mfRow(x.code)[2] * x.units : 0);
-        return `<tr><td>${k === "stocks" ? (x.sym ? `<b>${esc(x.sym.startsWith("BSE:") ? (PX.st.n[x.sym] || x.sym) + " (BSE)" : x.sym)}</b>` : `<span class="bad">✗ ${esc(x.raw)}</span>`) : (x.code ? esc(x.fname) : `<span class="bad">✗ ${esc(x.raw)}</span>`)}</td><td class="num">${(k === "stocks" ? x.qty : x.units).toLocaleString("en-IN", { maximumFractionDigits: 3 })}</td><td class="num">${v ? inr(v) : "—"}</td></tr>`; }).join("") + "</tbody></table>";
+        const v2 = v || x.fileVal || 0;
+        return `<tr><td>${x.merged ? `<small style="color:var(--muted)">×${x.merged} rows</small> ` : ""}${!(k === "stocks" ? x.sym : x.code) && x.fileVal ? `<span style="color:#ffd77a">● ${esc(x.raw)}</span>` : k === "stocks" ? (x.sym ? `<b>${esc(x.sym.startsWith("BSE:") ? (PX.st.n[x.sym] || x.sym) + " (BSE)" : x.sym)}</b>` : `<span class="bad">✗ ${esc(x.raw)}</span>`) : (x.code ? esc(x.fname) : `<span class="bad">✗ ${esc(x.raw)}</span>`)}</td><td class="num">${(k === "stocks" ? x.qty : x.units).toLocaleString("en-IN", { maximumFractionDigits: 3 })}</td><td class="num">${v2 ? inr(v2) : "—"}</td></tr>`; }).join("") + "</tbody></table>";
     $("mImpGo").textContent = `Import ${ok.length} holding${ok.length === 1 ? "" : "s"}`; $("mImpGo").disabled = !ok.length; $("mImpReplace").checked = false; $("mImpModal").hidden = false; }
   $("mImpClose").onclick = () => { $("mImpModal").hidden = true; IMP = null; };
   $("mImpGo").onclick = () => { if (!IMP) return; const { k, items } = IMP, list = $("mImpReplace").checked ? [] : [...(MONEY[k] || [])]; let added = 0, updated = 0;
     const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    for (const x of items) { if (k === "stocks" && x.sym) { const ex = list.find(y => y.sym === x.sym);
+    for (const x of items) { if (!(k === "stocks" ? x.sym : x.code) && x.fileVal) { const ex = list.find(y => !y.sym && !y.code && String(y.name).toLowerCase() === String(x.raw).toLowerCase());
+        if (ex) { ex.value = x.fileVal; if (x.invested) ex.invested = x.invested; updated++; } else { list.push({ id: uid(), name: x.raw, value: x.fileVal, [k === "stocks" ? "qty" : "units"]: k === "stocks" ? x.qty : x.units, invested: x.invested || "" }); added++; } continue; }
+      if (k === "stocks" && x.sym) { const ex = list.find(y => y.sym === x.sym);
         if (ex) { ex.qty = x.qty; if (x.invested) ex.invested = x.invested; updated++; } else { list.push({ id: uid(), name: x.sym.startsWith("BSE:") ? (PX.st.n[x.sym] || x.sym) : x.sym, sym: x.sym, qty: x.qty, invested: x.invested || "" }); added++; } }
       if (k === "mfs" && x.code) { const ex = list.find(y => +y.code === +x.code);
         if (ex) { ex.units = x.units; if (x.invested) ex.invested = x.invested; updated++; } else { list.push({ id: uid(), name: x.fname, code: x.code, units: x.units, invested: x.invested || "" }); added++; } } }
