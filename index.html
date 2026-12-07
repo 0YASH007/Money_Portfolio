@@ -1279,6 +1279,8 @@
     SNZ[id] = until; SNZ[id + "_set"] = tk; try { localStorage.setItem(LS + "_snooze", JSON.stringify(SNZ)); } catch(_){}
     fdAlerts(); toast("😴", v === "off" ? `Alerts for <b>${esc(x.name)} FD</b> dismissed.` : `Snoozed until <b>${mDate(until)}</b>.`); });
   document.addEventListener("click", e => { const u = e.target.closest("[data-unsnz]"); if (!u) return; e.preventDefault(); SNZ = {}; try { localStorage.removeItem(LS + "_snooze"); } catch(_){} fdAlerts(); });
+  const updAge = d => d ? Math.round((new Date(todayKey() + "T00:00:00") - new Date(d + "T00:00:00")) / 864e5) : 0;
+  const updAgo = d => { const a = updAge(d); return a <= 0 ? " (today)" : a === 1 ? " (yesterday)" : ` (${a} days ago)`; };
   const myPart = x => { const sh = x.share === "" || x.share == null ? 100 : Math.min(100, Math.max(0, +x.share)); return (+x.amount || 0) * sh / 100; };
   const liveFresh = () => { if (!PX.live || !PX.live.t) return false; const ld = new Date(PX.live.t * 1000).toLocaleDateString("en-CA", { timeZone: IST }); return !PX.st || ld >= PX.st.date; };
   const stLive = sym => { if (!liveFresh() || !PX.live.p[sym]) return null; const l = PX.live.p[sym];
@@ -1368,7 +1370,7 @@
           const dup = x.src && (M[sec.key] || []).filter(y => sec.key === "stocks" ? y.sym === x.sym : +y.code === +x.code).length > 1;
           if (dup) sub = `as “${esc(x.src)}” · ` + sub;
           return `<div><b>${esc(x.name)}</b>${sec.key === "stocks" && x.sym ? ` <span class="xtag">${String(x.sym).startsWith("BSE:") ? "BSE" : (PX.st && PX.st.s && PX.st.s[x.sym] === "IV" ? "NSE · InvIT" : PX.st && PX.st.s && PX.st.s[x.sym] === "RR" ? "NSE · REIT" : "NSE")}</span>` : ""}<small>${sub}</small></div><div class="r"><div><span class="amt2 num" data-medit="${sec.key}:${x.id}:${editF}" title="${live ? "Tap to change " + editF : "Tap to update value"}">${inr(v)}</span>${+x.invested ? `<div class="gain ${g >= 0 ? "up" : "dn"}" title="Invested ${inr(+x.invested)}">${g >= 0 ? "+" : "−"}${inr(Math.abs(g))} (${(g / +x.invested * 100).toFixed(1)}%)</div>` : ""}</div>`; }
-        if (sec.key === "banks") return `<div><b>${esc(x.name)}</b>${x.acct ? `<small>${esc(x.acct)}</small>` : ""}</div><div class="r"><span class="amt2 num" data-medit="banks:${x.id}:amount" title="Tap to update">${inr(+x.amount || 0)}</span>`;
+        if (sec.key === "banks") return `<div><b>${esc(x.name)}</b>${x.acct ? `<small>${esc(x.acct)}</small>` : ""}<small class="${updAge(x.updated) > 30 ? "dn" : ""}">${x.updated ? "Updated " + mDate(x.updated) + updAgo(x.updated) : "Update date not recorded — tap the balance to update"}</small></div><div class="r"><span class="amt2 num" data-medit="banks:${x.id}:amount" title="Tap to update">${inr(+x.amount || 0)}</span>`;
         let sub = "";
         if (sec.key === "fds") { const c = fdCalc(x);
           sub = [x.rate ? x.rate + "%" : "", x.start ? "from " + mDate(x.start) : "", x.maturity ? "matures " + mDate(x.maturity) : ""].filter(Boolean).join(" · ") +
@@ -1419,14 +1421,14 @@
         item.code = r[0]; item.name = r[1]; }
       else if ((k !== "spends" && !item.name) || !(+item.amount > 0)) { toast("✍️", "Fill in the name and an amount first."); return; }
       if (k === "spends" && !item.date) item.date = todayKey();
-      (MONEY[k] = MONEY[k] || []).push(item); moneySave(); toast("💰", `Added to <b>${sec.title.replace(/^\S+\s/, "")}</b>.`); return; }
+      item.updated = todayKey(); (MONEY[k] = MONEY[k] || []).push(item); moneySave(); toast("💰", `Added to <b>${sec.title.replace(/^\S+\s/, "")}</b>.`); return; }
     if (del) { const [k, id] = del.dataset.mdel.split(":");
       if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = "Delete?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "✕"; }, 2500); return; }
       MONEY[k] = (MONEY[k] || []).filter(x => x.id !== id); moneySave(); return; }
     if (ed && document.body.classList.contains("mro")) return;
     if (ed) { const [k, id, f] = ed.dataset.medit.split(":"), x = (MONEY[k] || []).find(y => y.id === id); if (!x) return;
       const v = prompt((f === "qty" ? "Number of shares" : f === "units" ? "Number of units" : "New amount (₹)") + " for " + (x.name || "this entry") + ":", x[f] ?? ""); if (v === null) return;
-      const n = +String(v).replace(/,/g, ""); if (!(n >= 0)) return; x[f] = n; moneySave(); }
+      const n = +String(v).replace(/,/g, ""); if (!(n >= 0)) return; if (x[f] !== n) x.updated = todayKey(); x[f] = n; moneySave(); }
   });
   const muiSave = () => { try { localStorage.setItem(LS + "_mui", JSON.stringify(MUI)); } catch(e){} };
   document.addEventListener("input", e => { const t = e.target.closest("[data-msearch]"); if (!t) return; const k = t.dataset.msearch, pos = t.selectionStart;
@@ -1516,7 +1518,7 @@
       x[f] = t === "n" ? (v === "" ? "" : +v.replace(/,/g, "")) : v; }
     const main = k === "stocks" ? "qty" : k === "mfs" ? "units" : "amount";
     if (!(+x[main] > 0)) { toast("✍️", "The " + (main === "amount" ? "amount" : main === "qty" ? "quantity" : "units") + " must be more than 0."); return; }
-    moneySave(); $("mEdModal").hidden = true; MED = null; toast("✅", "Saved."); };
+    x.updated = todayKey(); moneySave(); $("mEdModal").hidden = true; MED = null; toast("✅", "Saved."); };
   // ---------- portfolio upload (CSV / Excel from Zerodha, Groww, Upstox, Coin, CAMS, KFintech…) ----------
   let IMP = null;
   function loadXLSX(){ return window.XLSX ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement("script");
@@ -1595,7 +1597,7 @@
     for (const x of items) { if (!(k === "stocks" ? x.sym : x.code) && x.fileVal) { const ex = list.find(y => !y.sym && !y.code && String(y.name).toLowerCase() === String(x.raw).toLowerCase());
         if (ex) { ex.value = x.fileVal; if (x.invested) ex.invested = x.invested; updated++; } else { list.push({ id: uid(), name: x.raw, value: x.fileVal, [k === "stocks" ? "qty" : "units"]: k === "stocks" ? x.qty : x.units, invested: x.invested || "" }); added++; } continue; }
       if (k === "stocks" && x.sym) { const src = String(x.raw).trim(), ex = list.find(y => y.sym === x.sym && String(y.src || y.sym).trim().toLowerCase() === src.toLowerCase() && !y._used);
-        if (ex) { ex.qty = x.qty; ex._used = 1; if (x.invested) ex.invested = x.invested; updated++; } else { list.push({ id: uid(), name: x.sym.startsWith("BSE:") ? (PX.st.n[x.sym] || x.sym) : x.sym, sym: x.sym, src, qty: x.qty, invested: x.invested || "", _used: 1 }); added++; } }
+        if (ex) { ex.qty = x.qty; ex._used = 1; if (x.invested) ex.invested = x.invested; updated++; } else { list.push({ id: uid(), updated: todayKey(), name: x.sym.startsWith("BSE:") ? (PX.st.n[x.sym] || x.sym) : x.sym, sym: x.sym, src, qty: x.qty, invested: x.invested || "", _used: 1 }); added++; } }
       if (k === "mfs" && x.code) { const src = String(x.raw).trim(), ex = list.find(y => +y.code === +x.code && String(y.src || y.name).trim().toLowerCase() === src.toLowerCase() && !y._used);
         if (ex) { ex.units = x.units; ex._used = 1; if (x.invested) ex.invested = x.invested; updated++; } else { list.push({ id: uid(), name: x.fname, code: x.code, src, units: x.units, invested: x.invested || "", _used: 1 }); added++; } } }
     list.forEach(y => delete y._used);
