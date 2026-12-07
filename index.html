@@ -412,6 +412,8 @@
   body.mro .mtips{display:none}
   .mbsel{flex:1 1 140px;min-width:0;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:10px 11px;font:500 14px Sora,sans-serif} .mbsel option,.medf select option{background:#0b1726;color:#f1f8ff}
   .medf select{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:11px 12px;font:500 15px Sora,sans-serif}
+  .pl{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:11.5px;color:var(--muted);margin-top:3px} .pl b{color:#e9f4ff;font-weight:700} .pl .up b{color:#86f5cf} .pl .dn b{color:#ff9aa6} .pl .mut{opacity:.8}
+  .pltot{margin-top:6px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line)} .pltot .pl{font-size:13px;margin:0} .mut{color:var(--muted)}
   .mup{position:relative;overflow:hidden;cursor:pointer} .mup input{position:absolute;inset:0;opacity:0;cursor:pointer}
   body.mro .mup{display:none}
   .mimp table{width:100%;border-collapse:collapse;font-size:13px} .mimp td,.mimp th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right} .mimp td:first-child,.mimp th:first-child{text-align:left}
@@ -1291,6 +1293,10 @@
   const kindOpts = sel => `<option value="out"${sel !== "in" ? " selected" : ""}>➖ Spent</option><option value="in"${sel === "in" ? " selected" : ""}>➕ Money in</option>`;
   function bankMove(bankId, delta){ if (!bankId || !delta) return; const b = (MONEY.banks || []).find(y => y.id === bankId); if (!b) return;
     b.amount = Math.round(((+b.amount || 0) + delta) * 100) / 100; b.updated = todayKey(); }
+  // Invested · Current · Profit line for a holding (or a whole section)
+  const plLine = (inv, cur) => { if (!inv) return `<div class="pl"><span>Invested <b>—</b></span><span>Current <b>${inr(cur)}</b></span><span class="mut">add invested ₹ (✎) to see profit</span></div>`;
+    const g = cur - inv, c = g >= 0 ? "up" : "dn";
+    return `<div class="pl"><span>Invested <b>${inr(inv)}</b></span><span>Current <b>${inr(cur)}</b></span><span class="${c}">${g >= 0 ? "Profit" : "Loss"} <b>${g >= 0 ? "+" : "−"}${inr(Math.abs(g))}</b> (${(g / inv * 100).toFixed(1)}%)</span></div>`; };
   const myPart = x => { const sh = x.share === "" || x.share == null ? 100 : Math.min(100, Math.max(0, +x.share)); return (+x.amount || 0) * sh / 100; };
   const liveFresh = () => { if (!PX.live || !PX.live.t) return false; const ld = new Date(PX.live.t * 1000).toLocaleDateString("en-CA", { timeZone: IST }); return !PX.st || ld >= PX.st.date; };
   const stLive = sym => { if (!liveFresh() || !PX.live.p[sym]) return null; const l = PX.live.p[sym];
@@ -1380,7 +1386,7 @@
           const editF = live ? (sec.key === "stocks" ? "qty" : "units") : "value";
           const dup = x.src && (M[sec.key] || []).filter(y => sec.key === "stocks" ? y.sym === x.sym : +y.code === +x.code).length > 1;
           if (dup) sub = `as “${esc(x.src)}” · ` + sub;
-          return `<div><b>${esc(x.name)}</b>${sec.key === "stocks" && x.sym ? ` <span class="xtag">${String(x.sym).startsWith("BSE:") ? "BSE" : (PX.st && PX.st.s && PX.st.s[x.sym] === "IV" ? "NSE · InvIT" : PX.st && PX.st.s && PX.st.s[x.sym] === "RR" ? "NSE · REIT" : "NSE")}</span>` : ""}<small>${sub}</small></div><div class="r"><div><span class="amt2 num" data-medit="${sec.key}:${x.id}:${editF}" title="${live ? "Tap to change " + editF : "Tap to update value"}">${inr(v)}</span>${+x.invested ? `<div class="gain ${g >= 0 ? "up" : "dn"}" title="Invested ${inr(+x.invested)}">${g >= 0 ? "+" : "−"}${inr(Math.abs(g))} (${(g / +x.invested * 100).toFixed(1)}%)</div>` : ""}</div>`; }
+          return `<div><b>${esc(x.name)}</b>${sec.key === "stocks" && x.sym ? ` <span class="xtag">${String(x.sym).startsWith("BSE:") ? "BSE" : (PX.st && PX.st.s && PX.st.s[x.sym] === "IV" ? "NSE · InvIT" : PX.st && PX.st.s && PX.st.s[x.sym] === "RR" ? "NSE · REIT" : "NSE")}</span>` : ""}<small>${sub}</small>${plLine(+x.invested || 0, v)}</div><div class="r"><div><span class="amt2 num" data-medit="${sec.key}:${x.id}:${editF}" title="${live ? "Tap to change " + editF : "Tap to update value"}">${inr(v)}</span></div>`; }
         if (sec.key === "banks") return `<div><b>${esc(x.name)}</b>${x.acct ? `<small>${esc(x.acct)}</small>` : ""}<small class="${updAge(x.updated) > 30 ? "dn" : ""}">${x.updated ? "Updated " + mDate(x.updated) + updAgo(x.updated) : "Update date not recorded — tap the balance to update"}</small></div><div class="r"><span class="amt2 num" data-medit="banks:${x.id}:amount" title="Tap to update">${inr(+x.amount || 0)}</span>`;
         let sub = "";
         if (sec.key === "fds") { const c = fdCalc(x);
@@ -1412,6 +1418,9 @@
         <div class="mlist">${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-medrow="${sec.key}:${x.id}" title="Edit">✎</button><button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
           : `<div class="mempty">${allCount ? "No match." : "Nothing added yet."}</div>`}</div>
         ${rows.length ? `<div class="mtot"><span>${sec.key === "spends" ? `Spent this month · ${(M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk && !isIn(x)).length} spends${inMonth ? ` · money in ${inr(inMonth)}` : ""}` : `${(sec.key === "sips" || sec.key === "emis") ? "Total per month" : "Total"} · ${allCount} ${{ banks: "account", fds: "FD", stocks: "holding", mfs: "fund", sips: "SIP", emis: "EMI" }[sec.key]}${allCount === 1 ? "" : "s"}`}</span><span class="num">${inr(tot)}</span></div>` : ""}
+        ${(sec.key === "stocks" || sec.key === "mfs") && allCount ? (() => { const all = M[sec.key] || [], withInv = all.filter(x => +x.invested > 0);
+          const inv = withInv.reduce((a, x) => a + +x.invested, 0), cur = withInv.reduce((a, x) => a + itemValue(sec.key, x), 0);
+          return `<div class="pltot">${plLine(inv, cur)}${withInv.length < all.length ? `<div class="mut" style="font-size:11px">Profit counts ${withInv.length} of ${all.length} with an invested amount</div>` : ""}</div>`; })() : ""}
         ${sec.key === "emis" && rows.some(x => emiProg(x)) ? (() => { const gs = rows.map(emiProg).filter(Boolean), T = gs.reduce((a, g) => a + g.target, 0), P = gs.reduce((a, g) => a + g.paid, 0);
           return `<div class="mtot" style="font-weight:600;padding-top:4px"><span>All EMIs: completed / target</span><span class="num">${inr(P)} / ${inr(T)}</span></div><div class="mbar2" style="max-width:none"><i style="width:${T ? P / T * 100 : 0}%"></i></div>`; })() : ""}
         ${sec.key === "emis" && rows.length && myEmi < tot ? `<div class="mtot" style="font-weight:600;padding-top:4px"><span>Your part per month</span><span class="num up">${inr(myEmi)}</span></div>` : ""}
