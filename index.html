@@ -1230,9 +1230,9 @@
   async function loadPrices(force){
     if (PX.loading && !force) return PX.loading;
     PX.loading = (async () => {
-      try { const j = await getJSON("stocks.json?t=" + Math.floor(Date.now() / 6e5)); if (j && j.p) PX.st = j; } catch(e){}
-      try { const j = await getJSON("live.json?t=" + Math.floor(Date.now() / 6e4)); if (j && j.p) PX.live = j; } catch(e){}
-      try { const j = await getJSON("mf.json?t=" + Math.floor(Date.now() / 6e5)); if (j && j.s) { PX.mf = j; PX.mfMap = new Map(j.s.map(x => [x[0], x])); } } catch(e){}
+      try { const j = await getJSON("stocks.json?t=" + (force === "now" ? Date.now() : Math.floor(Date.now() / 6e5))); if (j && j.p) PX.st = j; } catch(e){}
+      try { const j = await getJSON("live.json?t=" + (force === "now" ? Date.now() : Math.floor(Date.now() / 6e4))); if (j && j.p) PX.live = j; } catch(e){}
+      try { const j = await getJSON("mf.json?t=" + (force === "now" ? Date.now() : Math.floor(Date.now() / 6e5))); if (j && j.s) { PX.mf = j; PX.mfMap = new Map(j.s.map(x => [x[0], x])); } } catch(e){}
       renderMoney(); })();
     return PX.loading; }
   // FD interest: quarterly compounding (usual for Indian bank FDs)
@@ -1408,8 +1408,9 @@
       const myEmi = sec.key === "emis" ? (M.emis || []).reduce((a, x) => a + myPart(x), 0) : 0;
       const up = sec.key === "stocks" || sec.key === "mfs" ? `<span class="btn-s mup">⬆ Upload file<input type="file" accept=".csv,.xlsx,.xls" data-mup="${sec.key}" aria-label="Upload portfolio file"></span>` : "";
       const cnt = allCount ? ` <span class="mcount">${allCount}</span>` : "";
+      const rf = sec.key === "stocks" || sec.key === "mfs" ? `<button class="btn-s" data-mrefresh="${sec.key}" title="Get the latest prices now">⟳ Refresh</button>` : "";
       const clr = allCount ? `<button class="btn-s mclr" data-mclear="${sec.key}" title="Remove every entry in this section">🗑 Clear all</button>` : "";
-      return `<div class="card"><h2><span>${sec.title}${cnt}</span><span class="mh">${clr}${up}</span></h2>
+      return `<div class="card"><h2><span>${sec.title}${cnt}</span><span class="mh">${rf}${clr}${up}</span></h2>
         <div class="mform" data-msec="${sec.key}">${inputs}<button class="btn-s" data-madd="${sec.key}">+ Add</button></div>
         ${sec.key === "fds" ? `<div class="mhint">Start date = the day you opened the FD · Maturity date = the day it ends and pays out (both are on your FD receipt).</div>` : ""}
         ${LISTED.includes(sec.key) && allCount > 1 ? `<div class="mtools"><input data-msearch="${sec.key}" placeholder="🔎 Search ${sec.key === "banks" ? "banks" : sec.key === "stocks" ? "shares" : "funds"}…" value="${esc((MUI[sec.key] || {}).q || "")}">
@@ -1515,6 +1516,14 @@
     const list = [...tips.map(t => [t, 1]), ...general.slice(0, Math.max(4, 8 - tips.length)).map(t => [t, 0])];
     el.innerHTML = `<h2><span>💡 Tips to save money</span></h2><ul>${list.map(([t, you]) => `<li class="${you ? "you" : ""}">${you ? "📊 " : "✓ "}${t}</li>`).join("")}</ul>
       <div class="mempty" style="padding-top:8px">📊 = based on your own numbers above. General tips, not financial advice.</div>`; }
+  // ---------- refresh prices on demand ----------
+  document.addEventListener("click", async e => { const b = e.target.closest("[data-mrefresh]"); if (!b || b.disabled) return;
+    b.disabled = true; b.textContent = "⟳ Refreshing…";
+    try { PX.loading = null; await loadPrices("now"); } catch(_){}
+    const k = b.dataset.mrefresh;
+    const when = k === "stocks" ? (liveFresh() ? "live prices of " + liveTime() : PX.st ? "NSE/BSE close of " + mDate(PX.st.date) : "") : (PX.mf ? "NAV of " + mDate(PX.mf.date) : "");
+    toast("⟳", when ? `Updated — showing ${when}.` : "Couldn't reach the price files. Check your connection and try again.");
+    const nb = document.querySelector(`[data-mrefresh="${k}"]`); if (nb) { nb.disabled = false; nb.textContent = "⟳ Refresh"; } });
   // ---------- clear a whole section (tap twice, with undo) ----------
   let MUNDO = null;
   document.addEventListener("click", e => { const b = e.target.closest("[data-mclear]"); if (!b || document.body.classList.contains("mro")) return;
