@@ -1777,7 +1777,9 @@ body.mro .sipbar{display:none}
     const col = () => fs.collection("users").doc(CLOUD.user.uid).collection("deposits");
     const setDoc = k => fs.collection("users").doc(CLOUD.user.uid).collection("settings").doc(k);
     CLOUD.putDeposit = e => { if (CLOUD.user) col().doc(e.id).set({ amount: e.amount, note: e.note || "", ts: e.ts }).catch(() => {}); };
-    CLOUD.delDeposit = id => { if (CLOUD.user) col().doc(id).delete().catch(() => {}); };
+    // deleted entries are remembered (tombstones) so another device's old copy can never bring them back
+    CLOUD.delDeposit = id => { if (!CLOUD.user) return; col().doc(id).delete().catch(() => {});
+      setDoc("deleted").set({ ids: fb.firestore.FieldValue.arrayUnion(id) }, { merge: true }).catch(() => {}); };
     CLOUD.putSetting = (k, v) => { if (!CLOUD.user || applying) return; clearTimeout(timers[k]);
       timers[k] = setTimeout(() => setDoc(k).set(JSON.parse(JSON.stringify(v))).catch(() => {}), 600); };
 
@@ -1797,12 +1799,15 @@ body.mro .sipbar{display:none}
       try {
         // first sign-in on this device: upload anything that only exists here
         const snap = await col().get(); const have = new Set(snap.docs.map(d => d.id)); const cloudRows = snap.docs.map(d => d.data());
+        const tomb = new Set(((await setDoc("deleted").get()).data() || {}).ids || []);
+        const upKey = LS + "_uploaded_" + u.uid; let done = false; try { done = localStorage.getItem(upKey) === "1"; } catch(e){}
         const batch = fs.batch(); let n = 0, skipped = 0;
-        state.deposits.forEach(d => { const id = d.id || ("l" + d.ts); if (have.has(id)) return;
+        // only the very first sign-in on a device uploads its local entries; after that the cloud list is the truth
+        if (!done) state.deposits.forEach(d => { const id = d.id || ("l" + d.ts); if (have.has(id) || tomb.has(id)) return;
           if (cloudRows.some(c => sameEntry(c, d))) { skipped++; return; }
           batch.set(col().doc(id), { amount: d.amount, note: d.note || "", ts: d.ts }); cloudRows.push(d); n++; });
         if (skipped) toast("🧹", `Skipped <b>${skipped}</b> entr${skipped > 1 ? "ies" : "y"} already in your synced savings.`);
-        if (n) await batch.commit();
+        if (n) await batch.commit(); try { localStorage.setItem(upKey, "1"); } catch(e){}
         for (const [k, val] of [["ring", RING], ["prefs", { basis }], ["money", MONEY]]) { const s = await setDoc(k).get(); if (!s.exists) await setDoc(k).set(JSON.parse(JSON.stringify(val))); }
         const ph = await setDoc("photo").get(); let lp = null; try { lp = localStorage.getItem(PK); } catch(e){}
         if (!ph.exists && lp && lp.length < 900000) await setDoc("photo").set({ data: lp });
