@@ -473,6 +473,9 @@
   .saved-big.top{display:block!important;text-align:center;margin:4px 0 14px;padding-top:0;border-top:0}
   .saved-big.top>div{display:block!important;margin-left:auto;margin-right:auto}
   .reveal.pace{display:none!important}  /* 'At this pace' and 'Need it by' cards removed */
+.siptop{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;background:rgba(127,140,170,.14);border:1px solid rgba(127,140,170,.25);border-radius:10px;padding:8px 10px;margin:0 0 8px;font-size:.92em}
+.sipbar{display:flex;gap:6px;margin:4px 0 2px;flex-wrap:wrap}.sipb{padding:4px 10px!important;font-size:.85em!important}.sipb.ok{background:rgba(46,160,90,.18)!important;color:#3ccf7a!important;border-color:rgba(46,160,90,.45)!important}
+body.mro .sipbar{display:none}
 </style>
 </head>
 <body>
@@ -1221,7 +1224,7 @@
     { key: "fds",    title: "📜 Fixed deposits", fields: [["name", "Bank (pick or type)", "bank"], ["amount", "Amount ₹", "n"], ["rate", "Rate %", "n"], ["start", "Start date", "d"], ["maturity", "Maturity date", "d"]] },
     { key: "stocks", title: "📈 Shares (NSE / BSE)", fields: [["name", "Company, NSE symbol or BSE code", "sym"], ["qty", "Quantity", "n"], ["invested", "Invested ₹ (optional)", "n"]] },
     { key: "mfs",    title: "🧺 Mutual funds", fields: [["name", "Search fund name", "mf"], ["units", "Units", "n"], ["invested", "Invested ₹ (optional)", "n"]] },
-    { key: "sips",   title: "🔁 SIPs (monthly)", fields: [["name", "Fund"], ["amount", "₹ / month", "n"], ["day", "Debit date (1-31)", "n"]] },
+    { key: "sips",   title: "🔁 SIPs (monthly)", fields: [["name", "Fund"], ["amount", "₹ / month", "n"], ["day", "Debit date (1-31)", "n"], ["bankId", "Debited from", "acct"]] },
     { key: "emis",   title: "🏷️ EMIs (monthly)", fields: [["name", "Loan / item"], ["amount", "Full EMI ₹ / month", "n"], ["day", "Debit date (1-31)", "n"], ["with", "Shared with (e.g. Dad)"], ["share", "My share % (blank = 100)", "n"], ["start", "First EMI date", "d"], ["months", "Total EMIs (months)", "n"]] },
     { key: "spends", title: "🧾 Daily spends & money in", fields: [["kind", "Type", "kind"], ["date", "Date", "d"], ["amount", "Amount ₹", "n"], ["name", "On what? / From where?"], ["bankId", "Bank", "acct"]] }
   ];
@@ -1291,6 +1294,26 @@
   const isIn = x => x && x.kind === "in";
   const spSign = x => isIn(x) ? 1 : -1;     // money in adds to the bank, a spend takes from it
   const kindOpts = sel => `<option value="out"${sel !== "in" ? " selected" : ""}>➖ Spent</option><option value="in"${sel === "in" ? " selected" : ""}>➕ Money in</option>`;
+  // SIP monthly status: x.mon["2026-12"] = { s: "paid", a: amount, b: bankId, d: date } or { s: "paused" }
+  const hdfcId = () => ((MONEY.banks || []).find(b => /hdfc/i.test(b.name)) || {}).id || "";
+  const sipBank = x => x.bankId || hdfcId();
+  const monKey = () => todayKey().slice(0, 7);
+  const monName = k => new Date(k + "-01T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  function sipDue(x){ const k = monKey(), [y, m] = k.split("-").map(Number), d = Math.min(Math.max(1, +x.day || 1), new Date(y, m, 0).getDate());
+    const due = new Date(y, m - 1, d), t = new Date(todayKey() + "T00:00:00"); return { due, days: Math.round((due - t) / 864e5) }; }
+  function sipSet(x, st){ const k = monKey(); x.mon = x.mon || {}; const cur = x.mon[k];
+    if (cur && cur.s === "paid") bankMove(cur.b, +cur.a || 0);                       // undo an earlier "paid": put the money back
+    if (st === "paid") { const b = sipBank(x), a = +x.amount || 0; bankMove(b, -a); x.mon[k] = { s: "paid", a, b, d: todayKey() }; }
+    else if (st === "paused") x.mon[k] = { s: "paused", d: todayKey() };
+    else delete x.mon[k]; }
+  function sipStatus(x){ const k = monKey(), c = (x.mon || {})[k], mn = monName(k).split(" ")[0];
+    const btn = (a, l, cls) => `<button class="btn-s sipb ${cls || ""}" data-msip="${x.id}:${a}">${l}</button>`;
+    if (c && c.s === "paid") { const bk = (MONEY.banks || []).find(b => b.id === c.b);
+      return `<small class="up">✅ Paid for ${mn} · ${inr(c.a)} ${bk ? "taken from " + esc(bankLabel(bk)) : "(no bank picked)"}${c.d ? " on " + mDate(c.d) : ""}</small><div class="sipbar">${btn("undo", "↩ Undo")}</div>`; }
+    if (c && c.s === "paused") return `<small class="mut">⏸ Paused for ${mn} — no money taken this month</small><div class="sipbar">${btn("undo", "▶ Resume")}</div>`;
+    const { due, days } = sipDue(x), ds = due.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+    const bk = (MONEY.banks || []).find(b => b.id === sipBank(x));
+    return `<small class="${days < 0 ? "dn" : ""}">${days < 0 ? `⚠️ ${ds} has passed — was it debited? Mark Paid or Pause` : days === 0 ? `⏳ Due today (${ds})` : `⏳ Due ${ds} (in ${days} day${days === 1 ? "" : "s"})`}${bk ? " · from " + esc(bankLabel(bk)) : " · <span class='dn'>pick a bank (✎)</span>"}</small><div class="sipbar">${btn("paid", "✅ Paid", "ok")}${btn("paused", "⏸ Pause")}</div>`; }
   function bankMove(bankId, delta){ if (!bankId || !delta) return; const b = (MONEY.banks || []).find(y => y.id === bankId); if (!b) return;
     b.amount = Math.round(((+b.amount || 0) + delta) * 100) / 100; b.updated = todayKey(); }
   // Invested · Current · Profit line for a holding (or a whole section)
@@ -1372,7 +1395,7 @@
           td: (a, b) => day(b) - day(a), ta: (a, b) => day(a) - day(b), az: (a, b) => String(a.name).localeCompare(String(b.name)) }[st.sort || "vd"];
         if (cmp) rows.sort(cmp); }
       if (sec.key === "spends") rows.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id.localeCompare(a.id)), rows = rows.slice(0, 40);
-      const inputs = sec.fields.map(([f, ph, t]) => t === "kind" ? `<select data-mf="${f}" class="mbsel" title="${ph}" style="flex:0 1 130px">${kindOpts("out")}</select>` : t === "acct" ? `<select data-mf="${f}" class="mbsel" title="${ph}">${bankOpts("")}</select>` : (t === "d" ? `<label class="mlab"><span>${ph}</span>` : "") + `<input data-mf="${f}" placeholder="${ph}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? `type="date" value="${sec.key === "spends" ? tk : ""}"` : ""} ${["bank", "sym", "mf"].includes(t) ? `data-mk="${t}" list="dl_${t}" autocomplete="off"` : ""} maxlength="${t === "mf" ? 100 : 40}" title="${ph}">` + (t === "d" ? "</label>" : "")).join("");
+      const inputs = sec.fields.map(([f, ph, t]) => t === "kind" ? `<select data-mf="${f}" class="mbsel" title="${ph}" style="flex:0 1 130px">${kindOpts("out")}</select>` : t === "acct" ? `<select data-mf="${f}" class="mbsel" title="${ph}">${bankOpts(sec.key === "sips" ? hdfcId() : "")}</select>` : (t === "d" ? `<label class="mlab"><span>${ph}</span>` : "") + `<input data-mf="${f}" placeholder="${ph}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? `type="date" value="${sec.key === "spends" ? tk : ""}"` : ""} ${["bank", "sym", "mf"].includes(t) ? `data-mk="${t}" list="dl_${t}" autocomplete="off"` : ""} maxlength="${t === "mf" ? 100 : 40}" title="${ph}">` + (t === "d" ? "</label>" : "")).join("");
       const line = x => {
         if (sec.key === "stocks" || sec.key === "mfs") { const v = itemValue(sec.key, x), g = v - (+x.invested || 0);
           let sub = "", live = false;
@@ -1393,6 +1416,7 @@
           sub = [x.rate ? x.rate + "%" : "", x.start ? "from " + mDate(x.start) : "", x.maturity ? "matures " + mDate(x.maturity) : ""].filter(Boolean).join(" · ") +
             (c ? `</small><small class="up">Interest ${inr(c.total)} at maturity → ${inr(c.maturityValue)} · earned so far ≈ ${inr(c.soFar)}` : x.rate && x.maturity ? `</small><small>Add the start date to see interest` : "");
           const dd = fdDays(x); if (dd != null) sub += `</small><small>${dd <= 30 ? `<span class="fdtag ${dd < 0 ? "late" : ""}">${dd > 1 ? "⏰ Matures in " + dd + " days" : dd === 1 ? "⏰ Matures tomorrow" : dd === 0 ? "⏰ Matures today" : "Matured " + (-dd) + " days ago"}</span>` : `${dd} days to maturity`}${document.body.classList.contains("mro") ? "" : `<a class="mcal" href="${fdCal(x)}" target="_blank" rel="noopener">📅 Add reminder to Google Calendar</a>`}`; }
+        else if (sec.key === "sips" && x.day) sub = `Debited on the ${ordinal(+x.day)} of every month</small>${sipStatus(x)}<small style="display:none">`;
         else if ((sec.key === "sips" || sec.key === "emis") && x.day) sub = `Debited on the ${ordinal(+x.day)} of every month · next ${x.start && new Date(x.start + "T00:00:00") > new Date() ? mDate(x.start) + " (first EMI)" : nextDebit(x.day)}`;
         if (sec.key === "emis") { const g = emiProg(x), sh = x.share === "" || x.share == null ? 100 : +x.share;
           if (g) sub += `</small><small>🎯 Target <b>${inr(g.target)}</b> over ${g.n} EMIs · ends ${g.end.toLocaleDateString("en-IN", { month: "short", year: "numeric" })}</small>` +
@@ -1411,6 +1435,8 @@
       const rf = sec.key === "stocks" || sec.key === "mfs" ? `<button class="btn-s" data-mrefresh="${sec.key}" title="Get the latest prices now">⟳ Refresh</button>` : "";
       const clr = allCount ? `<button class="btn-s mclr" data-mclear="${sec.key}" title="Remove every entry in this section">🗑 Clear all</button>` : "";
       return `<div class="card"><h2><span>${sec.title}${cnt}</span><span class="mh">${rf}${clr}${up}</span></h2>
+        ${sec.key === "sips" && allCount ? (() => { const k = monKey(), L = M.sips || [], st = s => L.filter(x => ((x.mon || {})[k] || {}).s === s), pd = st("paid"), pz = st("paused"), pend = L.length - pd.length - pz.length;
+          return `<div class="siptop"><div><b>${monName(k)}</b> · ✅ ${pd.length} paid${pd.length ? " (" + inr(pd.reduce((a, x) => a + (+x.mon[k].a || 0), 0)) + ")" : ""} · ⏸ ${pz.length} paused · ⏳ ${pend} to go</div>${pend ? `<div class="sipbar"><button class="btn-s sipb ok" data-msipall="paid">✅ Mark all paid</button><button class="btn-s sipb" data-msipall="paused">⏸ Pause all</button></div>` : ""}</div>`; })() : ""}
         <div class="mform" data-msec="${sec.key}">${inputs}<button class="btn-s" data-madd="${sec.key}">+ Add</button></div>
         ${sec.key === "fds" ? `<div class="mhint">Start date = the day you opened the FD · Maturity date = the day it ends and pays out (both are on your FD receipt).</div>` : ""}
         ${LISTED.includes(sec.key) && allCount > 1 ? `<div class="mtools"><input data-msearch="${sec.key}" placeholder="🔎 Search ${sec.key === "banks" ? "banks" : sec.key === "stocks" ? "shares" : "funds"}…" value="${esc((MUI[sec.key] || {}).q || "")}">
@@ -1457,6 +1483,17 @@
       if (k === "spends" && f === "amount" && x.bankId) bankMove(x.bankId, spSign(x) * (n - (+x[f] || 0)));
       x[f] = n; moneySave(); }
   });
+  document.addEventListener("click", e => { const b = e.target.closest("[data-msip],[data-msipall]"); if (!b || document.body.classList.contains("mro")) return;
+    const k = monKey(), mn = monName(k).split(" ")[0];
+    if (b.dataset.msipall) { const st = b.dataset.msipall, L = (MONEY.sips || []).filter(x => !(x.mon || {})[k]);
+      L.forEach(x => sipSet(x, st)); moneySave();
+      toast(st === "paid" ? "✅" : "⏸", st === "paid" ? `${L.length} SIP${L.length === 1 ? "" : "s"} marked paid for ${mn} · ${inr(L.reduce((a, x) => a + (+x.amount || 0), 0))} taken from the bank.` : `${L.length} SIP${L.length === 1 ? "" : "s"} paused for ${mn}.`); return; }
+    const [id, st] = b.dataset.msip.split(":"), x = (MONEY.sips || []).find(y => y.id === id); if (!x) return;
+    if (st === "paid" && !sipBank(x)) toast("🏦", "No bank picked for this SIP, so no balance was changed. Tap ✎ to choose the bank.");
+    sipSet(x, st === "undo" ? null : st); moneySave();
+    if (st === "paid" && sipBank(x)) toast("✅", `${esc(x.name)} paid for ${mn} · ${inr(+x.amount || 0)} taken from the bank.`);
+    else if (st === "paused") toast("⏸", `${esc(x.name)} paused for ${mn}.`);
+    else if (st === "undo") toast("↩", `${esc(x.name)} set back to pending for ${mn}.`); });
   const muiSave = () => { try { localStorage.setItem(LS + "_mui", JSON.stringify(MUI)); } catch(e){} };
   document.addEventListener("input", e => { const t = e.target.closest("[data-msearch]"); if (!t) return; const k = t.dataset.msearch, pos = t.selectionStart;
     (MUI[k] = MUI[k] || {}).q = t.value; muiSave(); renderMoney(); const n = document.querySelector(`[data-msearch="${k}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch(_){} } });
