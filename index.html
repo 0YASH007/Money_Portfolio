@@ -1883,5 +1883,21 @@ document.addEventListener("keydown", e => { if (e.key !== "ArrowRight") return; 
   const m = i.placeholder.match(/^\s*e\.?g\.?\s*(.+)$/i); if (!m) return;
   e.preventDefault(); i.value = m[1].trim(); i.dispatchEvent(new Event("input", { bubbles: true })); try { i.setSelectionRange(i.value.length, i.value.length); } catch(x){} });
 </script>
+<script>
+// tap-to-use chip: in an empty box with an "e.g. …" hint, a small "Use …" button drops the example in
+(function(){ const chip = document.createElement("button"); chip.type = "button"; chip.className = "egchip"; chip.hidden = true; document.body.appendChild(chip);
+  const st = document.createElement("style"); st.textContent = ".egchip{position:absolute;z-index:50;font:600 12px/1 system-ui,sans-serif;padding:6px 10px;border-radius:999px;border:1px solid rgba(16,185,129,.5);background:#e8f8f0;color:#0b6b4b;box-shadow:0 2px 8px rgba(0,0,0,.15);cursor:pointer;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"; document.head.appendChild(st);
+  let cur = null; const hint = i => { const m = (i.placeholder || "").match(/^\s*e\.?g\.?\s*(.+)$/i); return m ? m[1].trim() : ""; };
+  function show(i){ const h = hint(i); if (!h || i.value !== "" || i.readOnly || i.disabled) { hide(); return; } cur = i; chip.textContent = "Use " + h; chip.hidden = false;
+    const r = i.getBoundingClientRect(); chip.style.top = (r.top + scrollY + (r.height - chip.offsetHeight) / 2) + "px"; chip.style.left = Math.max(4, r.right + scrollX - chip.offsetWidth - 8) + "px"; }
+  function hide(){ chip.hidden = true; cur = null; }
+  document.addEventListener("focusin", e => { if (e.target.tagName === "INPUT") show(e.target); else hide(); });
+  document.addEventListener("input", e => { if (e.target === cur && cur.value !== "") hide(); else if (e.target.tagName === "INPUT" && e.target === document.activeElement) show(e.target); });
+  document.addEventListener("focusout", e => { if (e.target === cur) setTimeout(() => { if (document.activeElement !== cur) hide(); }, 150); });
+  addEventListener("scroll", () => { if (cur) show(cur); }, { passive: true, capture: true }); addEventListener("resize", () => { if (cur) show(cur); });
+  chip.addEventListener("pointerdown", e => e.preventDefault());
+  chip.addEventListener("click", () => { if (!cur) return; const i = cur; i.value = hint(i); i.dispatchEvent(new Event("input", { bubbles: true })); hide(); i.focus(); });
+})();
+</script>
 </body>
 </html>
