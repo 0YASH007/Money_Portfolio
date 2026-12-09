@@ -1876,5 +1876,12 @@ body.mro .sipbar{display:none}
   lsLoad(); render(); hint(); initDb();
 })();
 </script>
+<script>
+// → (right arrow) in an empty box copies its "e.g. …" hint in as typed text
+document.addEventListener("keydown", e => { if (e.key !== "ArrowRight") return; const i = e.target;
+  if (!i || i.tagName !== "INPUT" || i.value !== "" || !i.placeholder) return;
+  const m = i.placeholder.match(/^\s*e\.?g\.?\s*(.+)$/i); if (!m) return;
+  e.preventDefault(); i.value = m[1].trim(); i.dispatchEvent(new Event("input", { bubbles: true })); try { i.setSelectionRange(i.value.length, i.value.length); } catch(x){} });
+</script>
 </body>
 </html>
