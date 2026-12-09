@@ -1249,8 +1249,8 @@ body.mro .sipbar{display:none}
       ${L("Debited on (day of month)", `<input data-mf="day" inputmode="numeric" placeholder="e.g. 10">`, "1 to 31")}
       ${L("Who pays?", `<select class="mbsel" data-emiwho><option value="me">Only me</option><option value="dad">Me & Dad · 50 : 50</option><option value="custom">Me & someone else…</option></select>`)}
       <div class="efcust" hidden>${L("Shared with", `<input data-mf="with" maxlength="40" placeholder="Name">`)}${L("My share %", `<input data-mf="share" inputmode="decimal" placeholder="e.g. 50">`)}</div>
-      ${L("First EMI date", `<input data-mf="start" type="date">`, "On your loan letter")}
-      ${L("Total number of EMIs", `<input data-mf="months" inputmode="numeric" placeholder="e.g. 336">`, "Months; leave blank if not known")}
+      ${L("First EMI date <i style='font-weight:400'>(optional)</i>", `<input data-mf="start" type="date">`, "Only needed to count EMIs done and the end date")}
+      ${L("Total number of EMIs", `<input data-mf="months" inputmode="numeric" placeholder="e.g. 336">`, "Optional")}
     </div></details>`; }
   document.addEventListener("change", e => { const w = e.target.closest("[data-emiwho]"); if (!w) return; const box = w.closest(".mform"), c = box.querySelector(".efcust");
     c.hidden = w.value !== "custom"; const W = box.querySelector('[data-mf="with"]'), S = box.querySelector('[data-mf="share"]');
