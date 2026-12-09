@@ -375,6 +375,16 @@
   .msum .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)} .msum .v{font-size:22px;font-weight:800;margin-top:4px} .msum .s{font-size:12px;color:var(--muted);margin-top:2px}
   .mgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px} @media(min-width:900px){.mgrid{grid-template-columns:1fr 1fr}}
   .mform{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .efgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;width:100%}
+  @media(max-width:560px){.efgrid{grid-template-columns:1fr}}
+  .efgrid .efill{grid-column:1/-1;justify-self:start}
+  .efwrap{width:100%}.efwrap>summary{list-style:none;cursor:pointer;display:inline-block;margin-bottom:8px}.efwrap>summary::-webkit-details-marker{display:none}
+  .mform:has(.efwrap:not([open]))>[data-madd]{display:none}
+  .efgrid .ef input[type=date]{flex:none;height:auto;min-height:42px;padding:9px 11px}
+  .efgrid .ef{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+  .efgrid .ef input,.efgrid .ef select{width:100%;flex:none}
+  .efgrid .ef small{font-weight:400;font-size:11.5px;color:var(--muted)}
+  .efgrid .efcust{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}.efgrid .efcust[hidden]{display:none}
   .mform input{flex:1 1 110px;min-width:0;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:10px 11px;font:500 14px Sora,sans-serif}
   .mform input[type=date]{flex:0 1 150px} .mform button{flex:0 0 auto}
   .mrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:14px}
@@ -1230,6 +1240,32 @@ body.mro .sipbar{display:none}
   ];
   const BANKS = ["HDFC Bank","ICICI Bank","State Bank of India","Axis Bank","Kotak Mahindra Bank","Bank of Baroda","Punjab National Bank","Union Bank of India","Canara Bank","UCO Bank","Bank of India","Central Bank of India","Indian Bank","Indian Overseas Bank","IDBI Bank","IDFC FIRST Bank","IndusInd Bank","Yes Bank","Federal Bank","RBL Bank","AU Small Finance Bank","Bandhan Bank","DBS Bank","Standard Chartered","HSBC","Citi","Saraswat Bank","Cosmos Bank","SVC Bank","Abhyudaya Bank","NKGSB Bank","TJSB Bank","Bank of Maharashtra","Punjab & Sind Bank","Karnataka Bank","South Indian Bank","Karur Vysya Bank","City Union Bank","Jana Small Finance Bank","Equitas Small Finance Bank","Ujjivan Small Finance Bank","Paytm Payments Bank","Airtel Payments Bank","India Post Payments Bank","Post Office"];
   let PX = { st: null, mf: null, mfMap: null, live: null, loading: null };
+  // EMI form: labelled fields with hints, a simple "Who pays?" choice, and a one-tap fill from the Loan tab
+  function emiForm(){ const L = (lab, inner, hint) => `<label class="ef"><span>${lab}</span>${inner}${hint ? `<small>${hint}</small>` : ""}</label>`;
+    return `<details class="efwrap"${(MONEY.emis || []).length ? "" : " open"}><summary class="btn-s">＋ Add an EMI</summary><div class="efgrid">
+      <button type="button" class="btn-s efill" data-emifill>🏠 Fill from my home loan</button>
+      ${L("What is the EMI for?", `<input data-mf="name" maxlength="40" placeholder="e.g. Home loan – UCO">`)}
+      ${L("Full EMI amount ₹", `<input data-mf="amount" inputmode="decimal" placeholder="e.g. 28649.15">`, "The whole EMI, even if someone shares it")}
+      ${L("Debited on (day of month)", `<input data-mf="day" inputmode="numeric" placeholder="e.g. 10">`, "1 to 31")}
+      ${L("Who pays?", `<select class="mbsel" data-emiwho><option value="me">Only me</option><option value="dad">Me & Dad · 50 : 50</option><option value="custom">Me & someone else…</option></select>`)}
+      <div class="efcust" hidden>${L("Shared with", `<input data-mf="with" maxlength="40" placeholder="Name">`)}${L("My share %", `<input data-mf="share" inputmode="decimal" placeholder="e.g. 50">`)}</div>
+      ${L("First EMI date", `<input data-mf="start" type="date">`, "On your loan letter")}
+      ${L("Total number of EMIs", `<input data-mf="months" inputmode="numeric" placeholder="e.g. 336">`, "Months; leave blank if not known")}
+    </div></details>`; }
+  document.addEventListener("change", e => { const w = e.target.closest("[data-emiwho]"); if (!w) return; const box = w.closest(".mform"), c = box.querySelector(".efcust");
+    c.hidden = w.value !== "custom"; const W = box.querySelector('[data-mf="with"]'), S = box.querySelector('[data-mf="share"]');
+    if (w.value === "me") { W.value = ""; S.value = ""; } else if (w.value === "dad") { W.value = "Dad"; S.value = "50"; } else { W.value = ""; S.value = ""; W.focus(); } });
+  document.addEventListener("click", e => { const b = e.target.closest("[data-emifill]"); if (!b) return; const box = b.closest(".mform"); let H = null;
+    try { H = JSON.parse(localStorage.getItem("homeloan_v1") || "null"); } catch(x){}
+    const ln = H && H.loan; if (!ln || !ln.emi) { toast("🏠", "Open the <b>Loan</b> tab once on this device, then tap this again."); return; }
+    const set = (f, v) => { const i = box.querySelector(`[data-mf="${f}"]`); if (i) i.value = v ?? ""; };
+    const ps = (ln.payers || []).filter(p => p.name && !/^(me|yash)$/i.test(p.name)), mine = (ln.payers || []).find(p => /^(me|yash)$/i.test(p.name));
+    set("name", "Home loan – " + (ln.bank || "bank")); set("amount", ln.emi); set("day", ln.dueDay || ""); set("start", ln.emiStart || ""); set("months", ln.tenure || "");
+    const who = box.querySelector("[data-emiwho]"), c = box.querySelector(".efcust");
+    if (ps.length) { set("with", ps.map(p => p.name === "Dewang" ? "Dad" : p.name).join(", ")); set("share", mine && mine.pct != null ? mine.pct : 50);
+      who.value = ps.length === 1 && (mine ? +mine.pct : 50) === 50 ? "dad" : "custom"; c.hidden = who.value !== "custom"; }
+    else { set("with", ""); set("share", ""); who.value = "me"; c.hidden = true; }
+    toast("🏠", "Filled from your home loan — check it and tap <b>+ Add</b>."); });
   async function loadPrices(force){
     if (PX.loading && !force) return PX.loading;
     PX.loading = (async () => {
@@ -1395,7 +1431,7 @@ body.mro .sipbar{display:none}
           td: (a, b) => day(b) - day(a), ta: (a, b) => day(a) - day(b), az: (a, b) => String(a.name).localeCompare(String(b.name)) }[st.sort || "vd"];
         if (cmp) rows.sort(cmp); }
       if (sec.key === "spends") rows.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id.localeCompare(a.id)), rows = rows.slice(0, 40);
-      const inputs = sec.fields.map(([f, ph, t]) => t === "kind" ? `<select data-mf="${f}" class="mbsel" title="${ph}" style="flex:0 1 130px">${kindOpts("out")}</select>` : t === "acct" ? `<select data-mf="${f}" class="mbsel" title="${ph}">${bankOpts(sec.key === "sips" ? hdfcId() : "")}</select>` : (t === "d" ? `<label class="mlab"><span>${ph}</span>` : "") + `<input data-mf="${f}" placeholder="${ph}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? `type="date" value="${sec.key === "spends" ? tk : ""}"` : ""} ${["bank", "sym", "mf"].includes(t) ? `data-mk="${t}" list="dl_${t}" autocomplete="off"` : ""} maxlength="${t === "mf" ? 100 : 40}" title="${ph}">` + (t === "d" ? "</label>" : "")).join("");
+      const inputs = sec.key === "emis" ? emiForm() : sec.fields.map(([f, ph, t]) => t === "kind" ? `<select data-mf="${f}" class="mbsel" title="${ph}" style="flex:0 1 130px">${kindOpts("out")}</select>` : t === "acct" ? `<select data-mf="${f}" class="mbsel" title="${ph}">${bankOpts(sec.key === "sips" ? hdfcId() : "")}</select>` : (t === "d" ? `<label class="mlab"><span>${ph}</span>` : "") + `<input data-mf="${f}" placeholder="${ph}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? `type="date" value="${sec.key === "spends" ? tk : ""}"` : ""} ${["bank", "sym", "mf"].includes(t) ? `data-mk="${t}" list="dl_${t}" autocomplete="off"` : ""} maxlength="${t === "mf" ? 100 : 40}" title="${ph}">` + (t === "d" ? "</label>" : "")).join("");
       const line = x => {
         if (sec.key === "stocks" || sec.key === "mfs") { const v = itemValue(sec.key, x), g = v - (+x.invested || 0);
           let sub = "", live = false;
