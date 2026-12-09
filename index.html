@@ -1266,6 +1266,10 @@ body.mro .sipbar{display:none}
       who.value = ps.length === 1 && (mine ? +mine.pct : 50) === 50 ? "dad" : "custom"; c.hidden = who.value !== "custom"; }
     else { set("with", ""); set("share", ""); who.value = "me"; c.hidden = true; }
     toast("🏠", "Filled from your home loan — check it and tap <b>+ Add</b>."); });
+  // Enter in any add form = tap its "+ Add" button (Enter in a suggestion list just picks the suggestion)
+  document.addEventListener("keydown", e => { if (e.key !== "Enter" || e.isComposing) return; const i = e.target;
+    if (!i.matches || !i.matches(".mform input, .mform select")) return; const b = i.closest(".mform").querySelector("[data-madd]");
+    if (b) { e.preventDefault(); i.blur(); b.click(); } });
   async function loadPrices(force){
     if (PX.loading && !force) return PX.loading;
     PX.loading = (async () => {
