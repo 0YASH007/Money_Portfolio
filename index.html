@@ -407,6 +407,7 @@
   .mlist{height:232px;max-height:none!important;overflow-y:auto;overscroll-behavior:auto;margin-right:-6px;padding-right:6px;scrollbar-width:thin}
   .mmore{display:none}
   .maddbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:16px;background:#0f2a22;border:1px solid rgba(16,185,129,.5);color:#e8fff6;box-shadow:0 8px 30px rgba(0,0,0,.4);font-size:14px}
+  .cguide{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 8px;font-size:13px}.cguide>div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed rgba(127,140,170,.2)}.cguide>div:last-child{border:0}.cguide>div span:last-child{text-align:right;color:var(--muted)}.cguide .ev{color:var(--mint,#10b981)}
   .cardhint{width:100%;font-size:12.5px;color:var(--mint,#10b981)}.cardhint:empty{display:none}
   /* phones/tablets: no box-inside-the-page scrolling (it traps your swipe) — show 4, then "Show all" */
   @media (hover:none) and (pointer:coarse){
@@ -1248,7 +1249,7 @@ body.mro .sipbar{display:none}
     { key: "mfs",    title: "🧺 Mutual funds", fields: [["name", "Search fund name", "mf"], ["units", "Units", "n"], ["invested", "Invested ₹ (optional)", "n"]] },
     { key: "sips",   title: "🔁 SIPs (monthly)", fields: [["name", "Fund"], ["amount", "₹ / month", "n"], ["day", "Debit date (1-31)", "n"], ["bankId", "Debited from", "acct"]] },
     { key: "emis",   title: "🏷️ EMIs (monthly)", fields: [["name", "Loan / item"], ["amount", "Full EMI ₹ / month", "n"], ["day", "Debit date (1-31)", "n"], ["with", "Shared with (e.g. Dad)"], ["share", "My share % (blank = 100)", "n"], ["start", "First EMI date", "d"], ["months", "Total EMIs (months)", "n"]] },
-    { key: "cards",  title: "💳 Credit cards", fields: [["name", "Card name e.g. HDFC Millennia (no card number)"], ["limit", "Credit limit ₹", "n"], ["amount", "Outstanding now ₹", "n"], ["stmt", "Last statement date", "d"], ["due", "Bill due date", "d"], ["best", "Best for e.g. Swiggy, Amazon, fuel"], ["reward", "Reward e.g. 5% cashback"], ["bankId", "Bill paid from", "acct"]] },
+    { key: "cards",  title: "💳 Credit cards", fields: [["name", "Card name e.g. HDFC Millennia (no card number)"], ["limit", "Credit limit ₹", "n"], ["amount", "Outstanding now ₹", "n"], ["stmt", "Last statement date", "d"], ["due", "Bill due date", "d"], ["best", "Best for e.g. Swiggy, Amazon, fuel"], ["reward", "Reward e.g. 5% cashback"], ["top", "Value back on best-for spends %", "n"], ["base", "Value back on everything else %", "n"], ["bankId", "Bill paid from", "acct"]] },
     { key: "spends", title: "🧾 Daily spends & money in", fields: [["kind", "Type", "kind"], ["date", "Date", "d"], ["amount", "Amount ₹", "n"], ["name", "On what? / From where?"], ["bankId", "Bank", "acct"]] }
   ];
   const BANKS = ["HDFC Bank","ICICI Bank","State Bank of India","Axis Bank","Kotak Mahindra Bank","Bank of Baroda","Punjab National Bank","Union Bank of India","Canara Bank","UCO Bank","Bank of India","Central Bank of India","Indian Bank","Indian Overseas Bank","IDBI Bank","IDFC FIRST Bank","IndusInd Bank","Yes Bank","Federal Bank","RBL Bank","AU Small Finance Bank","Bandhan Bank","DBS Bank","Standard Chartered","HSBC","Citi","Saraswat Bank","Cosmos Bank","SVC Bank","Abhyudaya Bank","NKGSB Bank","TJSB Bank","Bank of Maharashtra","Punjab & Sind Bank","Karnataka Bank","South Indian Bank","Karur Vysya Bank","City Union Bank","Jana Small Finance Bank","Equitas Small Finance Bank","Ujjivan Small Finance Bank","Paytm Payments Bank","Airtel Payments Bank","India Post Payments Bank","Post Office"];
@@ -1281,7 +1282,9 @@ body.mro .sipbar{display:none}
       ${L("Last statement date", `<input data-mf="stmt" type="date">`, "Date on your latest bill — it repeats every month")}
       ${L("Bill due date", `<input data-mf="due" type="date">`, "Pay-by date on that bill")}
       ${L("Best for", `<input data-mf="best" maxlength="60" placeholder="e.g. Swiggy, Amazon, fuel">`, "Words separated by commas — used to suggest this card in spends")}
-      ${L("Reward", `<input data-mf="reward" maxlength="40" placeholder="e.g. 5% cashback">`)}
+      ${L("Reward", `<input data-mf="reward" maxlength="120" placeholder="e.g. 5% cashback">`)}
+      ${L("Value back on best-for spends %", `<input data-mf="top" inputmode="decimal" placeholder="e.g. 5">`, "Optional — used to rank your cards")}
+      ${L("Value back on everything else %", `<input data-mf="base" inputmode="decimal" placeholder="e.g. 1">`, "Optional")}
     </div></details>`; }
   function emiForm(){ const L = (lab, inner, hint) => `<label class="ef"><span>${lab}</span>${inner}${hint ? `<small>${hint}</small>` : ""}</label>`;
     return `<details class="efwrap"${(MONEY.emis || []).length ? "" : " open"}><summary class="btn-s">＋ Add an EMI</summary><div class="efgrid">
@@ -1538,7 +1541,9 @@ body.mro .sipbar{display:none}
       return `<div class="card"><h2><span>${sec.title}${cnt}</span><span class="mh">${rf}${clr}${up}</span></h2>
         ${sec.key === "cards" && allCount ? (() => { const cs = (M.cards || []).map(c => ({ c, d: cardDates(c) })).filter(o => o.d).sort((a, b) => b.d.free - a.d.free);
           const dueSoon = (M.cards || []).filter(c => +c.amount > 0 && (cardDates(c) || {}).toDue <= 5);
-          return (cs.length ? `<div class="siptop"><div>🛒 For a big purchase today use <b>${esc(cs[0].c.name)}</b> — ${cs[0].d.free} days before you pay${cs.length > 1 ? ` (${esc(cs[cs.length - 1].c.name)}: only ${cs[cs.length - 1].d.free})` : ""}</div></div>` : "") +
+          const R = (M.cards || []).filter(c => +c.top > 0).sort((a, b) => +b.top - +a.top), gen = c => /anything else|general|everything/i.test(c.best || "") ? 1 : 0, E = (M.cards || []).filter(c => +c.base > 0).sort((a, b) => +b.base - +a.base || gen(b) - gen(a))[0];
+          const guide = R.length || E ? `<div class="cguide"><b>🏆 Which card to use</b>${R.map(c => `<div><span>${esc(c.name)}</span><span><b>${+c.top}%</b> on ${esc(String(c.best || "its categories").split(",").slice(0, 2).join(", "))}</span></div>`).join("")}${E ? `<div class="ev"><span>Everything else</span><span><b>${esc(E.name)}</b> · ${+E.base}%</span></div>` : ""}</div>` : "";
+          return guide + (cs.length ? `<div class="siptop"><div>🛒 For a big purchase today use <b>${esc(cs[0].c.name)}</b> — ${cs[0].d.free} days before you pay${cs.length > 1 ? ` (${esc(cs[cs.length - 1].c.name)}: only ${cs[cs.length - 1].d.free})` : ""}</div></div>` : "") +
             (dueSoon.length ? `<div class="siptop" style="border-color:rgba(255,90,90,.5)"><div>⏰ Pay soon: ${dueSoon.map(c => `<b>${esc(c.name)}</b> ${inr(+c.amount)} by ${mDate(isoD(cardDates(c).billDue))}`).join(" · ")}. Always pay the full amount — card interest is ~36–42% a year.</div></div>` : ""); })() : ""}
         ${sec.key === "sips" && allCount ? (() => { const k = monKey(), L = M.sips || [], st = s => L.filter(x => ((x.mon || {})[k] || {}).s === s), pd = st("paid"), pz = st("paused"), pend = L.length - pd.length - pz.length;
           return `<div class="siptop"><div><b>${monName(k)}</b> · ✅ ${pd.length} paid${pd.length ? " (" + inr(pd.reduce((a, x) => a + (+x.mon[k].a || 0), 0)) + ")" : ""} · ⏸ ${pz.length} paused · ⏳ ${pend} to go</div>${pend ? `<div class="sipbar"><button class="btn-s sipb ok" data-msipall="paid">✅ Mark all paid</button><button class="btn-s sipb" data-msipall="paused">⏸ Pause all</button></div>` : ""}</div>`; })() : ""}
@@ -1635,7 +1640,7 @@ body.mro .sipbar{display:none}
       const have = new Set((MONEY.cards || []).map(c => String(c.name).toLowerCase())); let n = 0, up = 0;
       MADD.cards.forEach(c => { if (have.has(String(c.name).toLowerCase())) {   // existing card: only fill in "Best for" / "Reward" (never change limits or amounts)
           const x = MONEY.cards.find(y => String(y.name).toLowerCase() === String(c.name).toLowerCase()); let ch = false;
-          ["best", "reward"].forEach(f => { if (c[f] && x[f] !== c[f] && (!x[f] || /^Limit shared/.test(x[f]) || MADD.overwriteTips)) { x[f] = c[f]; ch = true; } }); if (ch) up++; return; } (MONEY.cards = MONEY.cards || []).push(Object.assign({ id: "card_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), amount: 0, updated: todayKey() }, c)); n++; });
+          ["best", "reward", "top", "base"].forEach(f => { if (c[f] != null && c[f] !== "" && x[f] !== c[f] && (x[f] == null || x[f] === "" || /^Limit shared/.test(x[f]) || MADD.overwriteTips)) { x[f] = c[f]; ch = true; } }); if (ch) up++; return; } (MONEY.cards = MONEY.cards || []).push(Object.assign({ id: "card_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), amount: 0, updated: todayKey() }, c)); n++; });
       const tot = MADD.cards.length; moneySave(); done(); toast("💳", `Added <b>${n}</b> card${n === 1 ? "" : "s"}${up ? ` · updated “Best for” on ${up}` : ""}${n + up < tot ? ` · ${tot - n - up} unchanged` : ""}. Tap ✎ on each to add the statement & due date.`); }; }
 
 
