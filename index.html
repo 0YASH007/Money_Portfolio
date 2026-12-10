@@ -9,7 +9,7 @@
 <link rel="icon" id="favicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💎</text></svg>">
 <title>iPhone 18 Pro Max Fund</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
-<meta name="build" content="2026-12-10-ac">
+<meta name="build" content="2026-12-10-ad">
 <script>
 /* self-update: if the server has a newer build than this cached copy, reload once */
 (function(){ try { var mine = document.querySelector('meta[name="build"]').content;
@@ -1014,8 +1014,6 @@ body.mro .sipbar{display:none}
     { const rb = $("ringUndoBox"); if (rb) rb.innerHTML = BOUGHT && !ro ? (BOUGHT.take && BOUGHT.take.pending ? `<button class="btn-s" data-btake title="Take it from the bank and add to spends">🏦 ${inr(+BOUGHT.take.amt)} paid from ${esc((acctOf(BOUGHT.take.id) || {}).name || "bank")}</button> ` : "") + `<button class="btn-s" data-bundo title="Undo the iPhone purchase">↺ Undo iPhone</button>` : ""; }
     { const can = !BOUGHT && !ro; $("stage").classList.toggle("buyable", can); const st = $("stage"); if (can) { st.setAttribute("role", "button"); st.tabIndex = 0; st.setAttribute("aria-label", "Tap the phone once you've bought it"); } else { st.removeAttribute("role"); st.removeAttribute("tabindex"); st.removeAttribute("aria-label"); } }
     if (!BOUGHT) { el.innerHTML = ""; return; }
-    if (false) { el.innerHTML = ro ? "" : `<button class="ibuy" id="boughtBtn" aria-label="I bought my iPhone — mark it as purchased"><span class="isl"><span>Bought it? 🛍️</span></span><span class="shine"></span>
-      <span class="ic">🛍️</span><span class="t1">I bought it</span><span class="t2">Tap to finish</span><span class="bar"></span></button><div class="ibhint">Tap the phone once you've bought it</div>`; return; }
     const d = new Date(BOUGHT.date + "T00:00:00"), ac = new Date(d); ac.setDate(ac.getDate() + 60);
     const acDays = Math.round((ac - new Date(new Date().toDateString())) / 864e5), S = Math.max(0, saved()), P = +BOUGHT.price || 0;
     el.innerHTML = `<div class="bdone">✅ <b>Purchased on ${d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</b>${P ? ` for <b>${inr(P)}</b>` : ""}
