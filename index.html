@@ -406,6 +406,33 @@
   #mGrid{align-items:stretch;grid-auto-rows:1fr;row-gap:14px} #mGrid>.card{margin-top:0!important} #mGrid>.card{display:flex;flex-direction:column} #mGrid>.card>.mlist{flex:1 1 auto}
   .mlist{height:232px;max-height:none!important;overflow-y:auto;overscroll-behavior:auto;margin-right:-6px;padding-right:6px;scrollbar-width:thin}
   .mmore{display:none}
+  /* animated iPhone "I bought it" button */
+  .ibuy{position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:104px;height:196px;margin:6px auto 2px;padding:0;border:0;cursor:pointer;
+    border-radius:26px;background:linear-gradient(135deg,#f4fbff,#9fb8cc 25%,#e6f2fb 50%,#7f98ad 75%,#dcebf6);box-shadow:0 18px 40px rgba(0,0,0,.45),0 0 0 0 rgba(143,208,255,.55);
+    animation:ibFloat 3.2s ease-in-out infinite,ibGlow 2.4s ease-out infinite;transition:transform .2s cubic-bezier(.2,1.6,.4,1);-webkit-tap-highlight-color:transparent;font-family:Sora,sans-serif}
+  .ibuy::before{content:"";position:absolute;inset:4px;border-radius:22px;background:linear-gradient(160deg,#cfe8fb,#7fb2da 45%,#2f5f8a);overflow:hidden}
+  .ibuy .isl{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:30px;height:9px;border-radius:9px;background:#05080e;z-index:2;display:flex;align-items:center;justify-content:center;
+    color:#fff;font:700 8px Sora,sans-serif;white-space:nowrap;overflow:hidden;transition:width .45s cubic-bezier(.2,1.4,.4,1),height .45s cubic-bezier(.2,1.4,.4,1)}
+  .ibuy .isl span{opacity:0;transition:opacity .2s}
+  .ibuy:hover .isl,.ibuy:focus-visible .isl{width:82px;height:18px}.ibuy:hover .isl span,.ibuy:focus-visible .isl span{opacity:1;transition-delay:.2s}
+  .ibuy .shine{position:absolute;inset:4px;border-radius:22px;overflow:hidden;z-index:1;pointer-events:none}
+  .ibuy .shine::after{content:"";position:absolute;top:-20%;left:-80%;width:50%;height:140%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-18deg);animation:ibShine 3.4s ease-in-out infinite}
+  .ibuy .ic{position:relative;z-index:2;font-size:34px;line-height:1;filter:drop-shadow(0 4px 10px rgba(0,30,60,.45));animation:ibBag 2.4s ease-in-out infinite}
+  .ibuy .t1{position:relative;z-index:2;font:800 13px Unbounded,Sora,sans-serif;color:#fff;letter-spacing:-.01em;text-shadow:0 2px 8px rgba(0,30,60,.5)}
+  .ibuy .t2{position:relative;z-index:2;font:600 9.5px Sora,sans-serif;color:rgba(255,255,255,.85)}
+  .ibuy .bar{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);width:36px;height:3px;border-radius:3px;background:rgba(255,255,255,.75);z-index:2}
+  .ibuy:hover{transform:translateY(-4px) rotate(-3deg) scale(1.04)}.ibuy:active{transform:scale(.93)}
+  .ibuy.launch{animation:ibLaunch .9s cubic-bezier(.5,-.4,.6,1) forwards}
+  .ibhint{font-size:11.5px;color:var(--muted);margin-top:4px}
+  @keyframes ibFloat{50%{translate:0 -6px}}
+  @keyframes ibGlow{0%{box-shadow:0 18px 40px rgba(0,0,0,.45),0 0 0 0 rgba(143,208,255,.55)}100%{box-shadow:0 18px 40px rgba(0,0,0,.45),0 0 0 18px rgba(143,208,255,0)}}
+  @keyframes ibShine{0%,55%{left:-80%}100%{left:140%}}
+  @keyframes ibBag{0%,100%{transform:rotate(0)}10%{transform:rotate(-12deg)}20%{transform:rotate(10deg)}30%{transform:rotate(0)}}
+  @keyframes ibLaunch{30%{transform:scale(.85) rotate(-6deg)}100%{transform:translateY(-120vh) rotate(18deg) scale(.6);opacity:0}}
+  .buymodal{text-align:left}.buymodal .emo,.buymodal h3,.buymodal>p{text-align:center}
+  .buymodal label{display:block;font-size:12px;color:var(--muted);margin:0 0 4px}
+  .buymodal input,.buymodal select{width:100%;margin:0 0 12px;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:14px;color:var(--text);padding:11px 12px;font:700 16px Sora,sans-serif;text-align:left;outline:0;color-scheme:dark}
+  .buymodal ul{list-style:none;margin:4px 0 6px;padding:10px 12px;border-radius:14px;background:rgba(143,208,255,.07);border:1px solid rgba(143,208,255,.2);font-size:13px;line-height:1.75}
   .bought{text-align:center;margin:8px 0 4px}.bdone{display:inline-block;text-align:left;padding:10px 14px;border-radius:14px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.45);font-size:14px;line-height:1.6}.bdone .btn-s{margin-top:6px}
   .maddbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:16px;background:#0f2a22;border:1px solid rgba(16,185,129,.5);color:#e8fff6;box-shadow:0 8px 30px rgba(0,0,0,.4);font-size:14px}
   .cguide{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 8px;font-size:13px}.cguide>div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed rgba(127,140,170,.2)}.cguide>div:last-child{border:0}.cguide>div span:last-child{text-align:right;color:var(--muted)}.cguide .ev{color:var(--mint,#10b981)}
@@ -768,6 +795,16 @@ body.mro .sipbar{display:none}
   <div class="row"><button class="ghost" id="rateCancel">Cancel</button><button class="save" id="rateSave">Save</button></div>
 </div></div>
 
+<div class="overlay" id="buyOv"><div class="modal buymodal" role="dialog" aria-modal="true" aria-labelledby="buyTitle">
+  <div class="emo">📱</div><h3 id="buyTitle">Bought your iPhone?</h3><p>Check the details, then confirm.</p>
+  <label for="buyPrice">Price you paid (₹)</label><input id="buyPrice" inputmode="decimal">
+  <label for="buyDate">Purchase date</label><input id="buyDate" type="date">
+  <label for="buyBank">Paid from</label><select id="buyBank"></select>
+  <div style="font-size:12px;color:var(--muted)">This will:</div>
+  <ul><li>✅ Mark the iPhone fund as <b>purchased</b></li><li>🧾 Add it to <b>Money › Daily spends</b></li><li>🙈 Hide the <b>iPhone</b> tab (open <b>#bought</b> to see it again)</li></ul>
+  <div class="row"><button class="ghost" id="buyCancel">Cancel</button><button class="save" id="buyGo">Yes, I bought it 🎉</button></div>
+</div></div>
+
 <div class="toast" id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
@@ -859,19 +896,51 @@ body.mro .sipbar{display:none}
   // ---------- purchased ----------
   let BOUGHT = null; try { BOUGHT = JSON.parse(localStorage.getItem(LS + "_bought") || "null"); } catch(e){}
   function boughtSave(){ try { localStorage.setItem(LS + "_bought", JSON.stringify(BOUGHT)); } catch(e){} CLOUD.putSetting("bought", { v: BOUGHT }); renderBought(); }
+  const BUY_DEFAULT = { date: "2026-12-02", price: 132000 };   // known purchase: pre-filled in the confirmation
+  const boughtHidden = () => !!(BOUGHT && BOUGHT.hidden);
+  let VIEWS_READY = false;   // set once the first tab is shown, so a synced purchase can switch tabs safely
+  function applyBoughtTab(){ const tb = document.querySelector('.tabs button[data-v="iphone"]'); if (tb) tb.hidden = boughtHidden();
+    const vi = $("v-iphone"); if (boughtHidden() && vi && !vi.hidden && location.hash !== "#bought" && VIEWS_READY) showView("money"); }
   function renderBought(){ const el = $("boughtBox"); if (!el) return; const ro = document.body.classList.contains("ro") || document.body.classList.contains("mro");
-    $("ipEyebrow").textContent = BOUGHT ? "Purchased 🎉" : "Next upgrade";
-    if (!BOUGHT) { el.innerHTML = ro ? "" : `<button class="btn-s" id="boughtBtn">🎉 Mark as purchased</button>`; return; }
+    $("ipEyebrow").textContent = BOUGHT ? "Purchased 🎉" : "Next upgrade"; applyBoughtTab();
+    if (!BOUGHT) { el.innerHTML = ro ? "" : `<button class="ibuy" id="boughtBtn" aria-label="I bought my iPhone — mark it as purchased"><span class="isl"><span>Bought it? 🛍️</span></span><span class="shine"></span>
+      <span class="ic">🛍️</span><span class="t1">I bought it</span><span class="t2">Tap to finish</span><span class="bar"></span></button><div class="ibhint">Tap the phone once you've bought it</div>`; return; }
     const d = new Date(BOUGHT.date + "T00:00:00"), ac = new Date(d); ac.setDate(ac.getDate() + 60);
     const acDays = Math.round((ac - new Date(new Date().toDateString())) / 864e5), S = Math.max(0, saved()), P = +BOUGHT.price || 0;
     el.innerHTML = `<div class="bdone">✅ <b>Purchased on ${d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</b>${P ? ` for <b>${inr(P)}</b>` : ""}
       ${P ? `<div>Saved ${inr(S)} — ${S >= P ? `<span class="up">covered it fully${S > P ? `, ${inr(S - P)} left over` : ""}</span>` : `${(S / P * 100).toFixed(0)}% of the price; ${inr(P - S)} came from elsewhere`}</div>` : ""}
+      ${BOUGHT.spendId ? `<div>🧾 Logged in Money › Daily spends</div>` : ""}
       ${acDays >= 0 ? `<div>🛡️ AppleCare+ can be added until <b>${ac.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</b> (${acDays} day${acDays === 1 ? "" : "s"} left) — Settings › General › About › Add AppleCare+ Coverage</div>` : ""}
-      ${ro ? "" : `<button class="btn-s" id="boughtUndo">↺ Undo</button>`}</div>`; }
+      ${ro ? "" : `${BOUGHT.hidden ? `<button class="btn-s" id="boughtShow">📱 Show iPhone tab again</button> ` : ""}<button class="btn-s" id="boughtUndo">↺ Undo purchase</button>`}</div>`; }
+  function openBuy(){ $("buyPrice").value = BUY_DEFAULT.price || target(); $("buyDate").value = BUY_DEFAULT.date || todayKey();
+    $("buyBank").innerHTML = bankOpts("", true); $("buyOv").classList.add("show"); setTimeout(() => $("buyGo").focus(), 50); }
+  function closeBuy(){ $("buyOv").classList.remove("show"); }
+  function confirmBuy(){
+    if (CLOUD.user && !CLOUD.moneyReady) { toast("⏳", "Still loading your Money data — try again in a few seconds."); return; }
+    const price = +String($("buyPrice").value).replace(/[,₹\s]/g, "") || 0, dt = $("buyDate").value, bankId = $("buyBank").value;
+    if (!(price > 0)) { toast("✍️", "Enter the price you paid."); $("buyPrice").focus(); return; }
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(dt) ? dt : todayKey();
+    const sp = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: "out", date, amount: price, name: "📱 iPhone 18 Pro Max (256 GB, Glacier Blue)", bankId, updated: todayKey() };
+    (MONEY.spends = MONEY.spends || []).push(sp); if (bankId) bankMove(bankId, -price); moneySave();
+    BOUGHT = { date, price, spendId: sp.id, hidden: true }; closeBuy();
+    const b = $("boughtBtn"), r = b ? b.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0 };
+    if (b) b.classList.add("launch");
+    burst(r.left + r.width / 2, r.top, 160); for (let i = 1; i < 4; i++) setTimeout(() => burst(innerWidth * (.15 + Math.random() * .7), innerHeight * (.2 + Math.random() * .25), 90), i * 280);
+    fanfare(); try { navigator.vibrate && navigator.vibrate([30, 60, 30, 60, 80]); } catch(e){}
+    setTimeout(() => { boughtSave(); showView("money"); toast("🎉", `Congratulations on the iPhone 18 Pro Max! <b>${inr(price)}</b> added to your spends.`); }, 1300); }
+  function undoBuy(){ if (!BOUGHT) return;
+    if (BOUGHT.spendId) { const x = (MONEY.spends || []).find(y => y.id === BOUGHT.spendId);
+      if (x) { if (x.bankId) bankMove(x.bankId, -spSign(x) * (+x.amount || 0)); MONEY.spends = MONEY.spends.filter(y => y.id !== x.id); moneySave(); } }
+    BOUGHT = null; boughtSave(); toast("↩", "Purchase undone — the spend was removed and the iPhone tab is back."); }
   document.addEventListener("click", e => {
-    if (e.target.closest("#boughtBtn")) { const v = prompt("Price you paid (₹):", target()); if (v === null) return; const dt = prompt("Purchase date (YYYY-MM-DD):", new Date().toISOString().slice(0, 10)); if (dt === null) return;
-      BOUGHT = { date: /^\d{4}-\d{2}-\d{2}$/.test(dt.trim()) ? dt.trim() : new Date().toISOString().slice(0, 10), price: +String(v).replace(/[,₹\s]/g, "") || 0 }; boughtSave(); toast("🎉", "Congratulations on the iPhone 18 Pro Max!"); }
-    if (e.target.closest("#boughtUndo")) { BOUGHT = null; boughtSave(); } });
+    if (e.target.closest("#boughtBtn")) openBuy();
+    if (e.target.closest("#buyCancel") || e.target === $("buyOv")) closeBuy();
+    if (e.target.closest("#buyGo")) confirmBuy();
+    if (e.target.closest("#boughtShow")) { BOUGHT.hidden = false; boughtSave(); showView("iphone"); }
+    if (e.target.closest("#boughtUndo")) { const u = e.target.closest("#boughtUndo");
+      if (u.dataset.armed !== "1") { u.dataset.armed = "1"; u.textContent = "Tap again to undo"; setTimeout(() => { u.dataset.armed = ""; u.textContent = "↺ Undo purchase"; }, 3000); return; }
+      undoBuy(); } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && $("buyOv").classList.contains("show")) closeBuy(); });
   function render(){ renderBought();
     const T = target(), S = Math.max(0, saved()), L = Math.max(0, T - S);
     const pct = Math.min(100, T ? S / T * 100 : 0);
@@ -1747,7 +1816,7 @@ body.mro .sipbar{display:none}
   renderMoney();
   setInterval(() => { const v = $("v-money"); if (v && !v.hidden && !document.hidden) loadPrices(true); }, 5 * 60 * 1000);
   // ---------- tabs ----------
-  function showView(v){ v = ["ring", "loan", "money"].includes(v) ? v : "iphone";
+  function showView(v){ const force = v === "bought"; v = ["ring", "loan", "money"].includes(v) ? v : "iphone"; if (v === "iphone" && !force && boughtHidden()) v = "money";
     { const T = { iphone: ["📱", "iPhone 18 Pro Max Fund"], ring: ["💍", "Wedding Rings · Yash & Saloni"], loan: ["🏠", "Home Loan"], money: ["💰", "Money Portfolio"] }[v];
       document.title = T[1]; const fi = $("favicon"); if (fi) fi.href = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>${T[0]}</text></svg>`; } $("v-money").hidden = v !== "money"; if (v === "money") { renderMoney(); loadPrices(true); }
     if (v === "loan") setTimeout(() => { try { renderMoney(); } catch(e){} }, 4000);
@@ -1755,12 +1824,12 @@ body.mro .sipbar{display:none}
     if (v === "loan") { const f = $("loanFrame"); if (!f.src) { f.src = "/Loan/?t=" + Math.floor(Date.now() / 6e4); f.onload = () => { try { const d = f.contentDocument, fit = () => { f.style.height = Math.max(600, d.documentElement.scrollHeight) + "px"; };
       fit(); new ResizeObserver(fit).observe(d.body); } catch(e){} }; } }
     document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
-    if (!MASK && !MAPPROVE && location.hash.slice(1) !== v) try { history.replaceState(null, "", "#" + v); } catch(e){ location.hash = v; }
+    if (!MASK && !MAPPROVE && location.hash.slice(1) !== v && !force) try { history.replaceState(null, "", "#" + v); } catch(e){ location.hash = v; }
     if (v === "iphone") document.querySelectorAll("#v-iphone .reveal").forEach(e => { const r = e.getBoundingClientRect(); if (r.top < innerHeight) e.classList.add("in"); });
     window.scrollTo(0, 0); }
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showView(b.dataset.v));
   addEventListener("hashchange", () => { if (!MASK) showView(location.hash.slice(1)); });
-  showView(/^#(mask|mapprove|madd)=/.test(location.hash) ? "money" : location.hash.slice(1));
+  showView(/^#(mask|mapprove|madd)=/.test(location.hash) ? "money" : location.hash.slice(1)); VIEWS_READY = true;
   if (MADD && Array.isArray(MADD.cards) && MADD.cards.length) { const bar = document.createElement("div"); bar.className = "maddbar";
     bar.innerHTML = `<div>💳 This private link adds <b>${MADD.cards.length} credit cards</b> to your Money tab: ${MADD.cards.map(c => esc(c.name)).join(", ")}. Cards already there are skipped.</div><div><button class="btn-s sipb ok" id="maddGo">Add these cards</button> <button class="btn-s" id="maddNo">Not now</button></div>`;
     document.body.appendChild(bar);
