@@ -881,12 +881,13 @@ body.mro .sipbar{display:none}
   <div class="emo">📱</div><h3 id="buyTitle">Bought your iPhone?</h3><p>Check the details, then confirm.</p>
   <label for="buyPrice">Price you paid (₹)</label><input id="buyPrice" inputmode="decimal">
   <label for="buyDate">Purchase date</label><input id="buyDate" type="date">
-  <label for="buyBank">Take the last bit from</label><select id="buyBank"></select>
+  <label for="buyBank">Last bit will come from</label><select id="buyBank"></select>
   <label for="buyTake">Amount taken from that bank (₹)</label><input id="buyTake" inputmode="decimal">
   <div class="row"><div><label for="buyDad">From Dad (₹)</label><input id="buyDad" inputmode="decimal"></div><div><label for="buyDadOwes">Dad still owes you after (₹)</label><input id="buyDadOwes" inputmode="decimal"></div></div>
   <div id="buySplit" style="font-size:12.5px;color:var(--muted);margin:-4px 0 10px"></div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text);margin:0 0 10px"><input type="checkbox" id="buyNow" style="width:auto;margin:0"> The bank amount has already left the bank — take it now and add it to spends</label>
   <div style="font-size:12px;color:var(--muted)">This will:</div>
-  <ul><li>✅ Mark as purchased · hide iPhone tab</li><li>🧾 Add only the bank amount to spends</li></ul>
+  <ul><li>✅ Mark as purchased · hide iPhone tab</li><li>📝 Save the split as info — the bank is only changed if you tick the box</li></ul>
   <div class="row bactions"><button class="ghost" id="buyCancel">Cancel</button><button class="save" id="buyGo">Yes, I bought it 🎉</button></div>
 </div></div>
 
@@ -988,18 +989,18 @@ body.mro .sipbar{display:none}
     const vi = $("v-iphone"); if (boughtHidden() && vi && !vi.hidden && location.hash !== "#bought" && VIEWS_READY) showView("money"); }
   function renderBought(){ const el = $("boughtBox"); if (!el) return; const ro = document.body.classList.contains("ro") || document.body.classList.contains("mro");
     $("ipEyebrow").textContent = BOUGHT ? "Purchased 🎉" : "Next upgrade"; applyBoughtTab();
-    { const rb = $("ringUndoBox"); if (rb) rb.innerHTML = BOUGHT && !ro ? `<button class="btn-s" data-bundo title="Undo the iPhone purchase">↺ Undo iPhone</button>` : ""; }
+    { const rb = $("ringUndoBox"); if (rb) rb.innerHTML = BOUGHT && !ro ? (BOUGHT.take && BOUGHT.take.pending ? `<button class="btn-s" data-btake title="Take it from the bank and add to spends">🏦 ${inr(+BOUGHT.take.amt)} paid from ${esc((acctOf(BOUGHT.take.id) || {}).name || "bank")}</button> ` : "") + `<button class="btn-s" data-bundo title="Undo the iPhone purchase">↺ Undo iPhone</button>` : ""; }
     if (!BOUGHT) { el.innerHTML = ro ? "" : `<button class="ibuy" id="boughtBtn" aria-label="I bought my iPhone — mark it as purchased"><span class="isl"><span>Bought it? 🛍️</span></span><span class="shine"></span>
       <span class="ic">🛍️</span><span class="t1">I bought it</span><span class="t2">Tap to finish</span><span class="bar"></span></button><div class="ibhint">Tap the phone once you've bought it</div>`; return; }
     const d = new Date(BOUGHT.date + "T00:00:00"), ac = new Date(d); ac.setDate(ac.getDate() + 60);
     const acDays = Math.round((ac - new Date(new Date().toDateString())) / 864e5), S = Math.max(0, saved()), P = +BOUGHT.price || 0;
     el.innerHTML = `<div class="bdone">✅ <b>Purchased on ${d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</b>${P ? ` for <b>${inr(P)}</b>` : ""}
       ${P ? `<div>Saved ${inr(S)} — ${S >= P ? `<span class="up">covered it fully${S > P ? `, ${inr(S - P)} left over` : ""}</span>` : `${(S / P * 100).toFixed(0)}% of the price; ${inr(P - S)} came from elsewhere`}</div>` : ""}
-      ${BOUGHT.cash != null ? `<div>💵 Saved cash ${inr(BOUGHT.cash)}${BOUGHT.take && BOUGHT.take.amt ? ` · 🏦 ${inr(BOUGHT.take.amt)} from ${esc(acctLabel(acctOf(BOUGHT.take.id)) || "the bank")}` : ""}${BOUGHT.dad ? ` · 👨 ${inr(BOUGHT.dad)} from Dad` : ""}</div>${BOUGHT.dadOwes ? `<div>👨 Dad still owes you <b>${inr(BOUGHT.dadOwes)}</b></div>` : ""}` : BOUGHT.take && BOUGHT.take.amt ? `<div>🏦 ${inr(BOUGHT.take.amt)} taken from ${esc(acctLabel(acctOf(BOUGHT.take.id)) || "the bank")}; the rest was paid from saved cash</div>` : BOUGHT.spendId ? `<div>🧾 Logged in Money › Daily spends</div>` : ""}
+      ${BOUGHT.cash != null ? `<div>💵 Saved cash ${inr(BOUGHT.cash)}${BOUGHT.take && BOUGHT.take.amt ? ` · 🏦 ${inr(BOUGHT.take.amt)} from ${esc(acctLabel(acctOf(BOUGHT.take.id)) || "the bank")}${BOUGHT.take.pending ? " (not taken yet)" : ""}` : ""}${BOUGHT.dad ? ` · 👨 ${inr(BOUGHT.dad)} from Dad` : ""}</div>${BOUGHT.dadOwes ? `<div>👨 Dad still owes you <b>${inr(BOUGHT.dadOwes)}</b></div>` : ""}` : BOUGHT.take && BOUGHT.take.amt ? `<div>🏦 ${inr(BOUGHT.take.amt)} taken from ${esc(acctLabel(acctOf(BOUGHT.take.id)) || "the bank")}; the rest was paid from saved cash</div>` : BOUGHT.spendId ? `<div>🧾 Logged in Money › Daily spends</div>` : ""}
       ${acDays >= 0 ? `<div>🛡️ AppleCare+ can be added until <b>${ac.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</b> (${acDays} day${acDays === 1 ? "" : "s"} left) — Settings › General › About › Add AppleCare+ Coverage</div>` : ""}
-      ${ro ? "" : `${BOUGHT.hidden ? `<button class="btn-s" id="boughtShow">📱 Show iPhone tab again</button> ` : ""}<button class="btn-s" id="boughtUndo">↺ Undo purchase</button>`}</div>`; }
+      ${ro ? "" : `${BOUGHT.take && BOUGHT.take.pending ? `<button class="btn-s" data-btake>🏦 ${inr(+BOUGHT.take.amt)} has left ${esc((acctOf(BOUGHT.take.id) || {}).name || "the bank")} — take it now</button> ` : ""}${BOUGHT.hidden ? `<button class="btn-s" id="boughtShow">📱 Show iPhone tab again</button> ` : ""}<button class="btn-s" id="boughtUndo">↺ Undo purchase</button>`}</div>`; }
   function openBuy(){ ["unbox_box.webp", "unbox_back.webp", "unbox_front.webp"].forEach(u => { const i = new Image(); i.src = u; }); $("buyPrice").value = BUY_DEFAULT.price || target(); $("buyDate").value = BUY_DEFAULT.date || todayKey();
-    { const rbl = (MONEY.banks || []).find(b => /rbl/i.test(b.name || "")); $("buyBank").innerHTML = bankOpts(rbl ? rbl.id : "", false); } $("buyTake").value = BUY_DEFAULT.take; $("buyDad").value = BUY_DEFAULT.dad; $("buyDadOwes").value = BUY_DEFAULT.dadOwes; buySplit(); $("buyOv").classList.add("show"); setTimeout(() => $("buyGo").focus(), 50); }
+    { const rbl = (MONEY.banks || []).find(b => /rbl/i.test(b.name || "")); $("buyBank").innerHTML = bankOpts(rbl ? rbl.id : "", false); } $("buyTake").value = BUY_DEFAULT.take; $("buyNow").checked = false; $("buyDad").value = BUY_DEFAULT.dad; $("buyDadOwes").value = BUY_DEFAULT.dadOwes; buySplit(); $("buyOv").classList.add("show"); setTimeout(() => $("buyGo").focus(), 50); }
   const num = id => +String($(id).value).replace(/[,₹\s]/g, "") || 0;
   function buySplit(){ const P = num("buyPrice"), T = num("buyTake"), D = num("buyDad"), C = P - T - D;
     $("buySplit").innerHTML = C >= 0 ? `💵 Saved cash <b>${inr(C)}</b> + 🏦 bank <b>${inr(T)}</b> + 👨 Dad <b>${inr(D)}</b> = ${inr(P)}` : `<span class="dn">Bank + Dad is more than the price.</span>`; }
@@ -1018,9 +1019,10 @@ body.mro .sipbar{display:none}
     closeBuy(); $("buyGo").disabled = true;
     const finish = () => {
       let spendId = null;
-      if (bankId && take > 0) { const sp = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: "out", date: todayKey(), amount: take, name: "📱 iPhone 18 Pro Max (bank part)", bankId, updated: todayKey() };
+      const now = $("buyNow").checked;
+      if (now && bankId && take > 0) { const sp = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: "out", date: todayKey(), amount: take, name: "📱 iPhone 18 Pro Max (bank part)", bankId, updated: todayKey() };
         (MONEY.spends = MONEY.spends || []).push(sp); bankMove(bankId, -take); moneySave(); spendId = sp.id; }
-      BOUGHT = { date, price, spendId, take: bankId && take > 0 ? { id: bankId, amt: take } : null, dad, dadOwes, cash: price - (bankId ? take : 0) - dad, hidden: true }; boughtSave(); showView("money"); $("buyGo").disabled = false; };
+      BOUGHT = { date, price, spendId, take: bankId && take > 0 ? { id: bankId, amt: take, pending: !now } : null, dad, dadOwes, cash: price - (bankId ? take : 0) - dad, hidden: true }; boughtSave(); showView("money"); $("buyGo").disabled = false; };
     if (calm()) { finish(); requestAnimationFrame(() => flyToBank(BOUGHT && BOUGHT.spendId, take, price, bankId)); return; }
     fanfare(); try { navigator.vibrate && navigator.vibrate([20, 80, 20]); } catch(e){}
     const st = document.createElement("div"); st.className = "ustage"; st.setAttribute("aria-hidden", "true");
@@ -1055,15 +1057,23 @@ body.mro .sipbar{display:none}
       anim.onfinish = () => { chip.remove(); burst(a.left + a.width / 2, a.top + a.height / 2, 70);
         if (row) { row.classList.remove("justadded"); void row.offsetWidth; row.classList.add("justadded"); }
         amt.classList.add("amthit"); setTimeout(() => amt.classList.remove("amthit"), 700); chime(5000); done(); }; }, 450); }
+  function takeBankPart(){ const T = BOUGHT && BOUGHT.take; if (!T || !T.pending || !(+T.amt > 0)) return;
+    if (CLOUD.user && !CLOUD.moneyReady) { toast("⏳", "Still loading your Money data — try again in a few seconds."); return; }
+    const sp = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: "out", date: todayKey(), amount: +T.amt, name: "📱 iPhone 18 Pro Max (bank part)", bankId: T.id, updated: todayKey() };
+    (MONEY.spends = MONEY.spends || []).push(sp); bankMove(T.id, -T.amt); moneySave(); T.pending = false; BOUGHT.spendId = sp.id; boughtSave();
+    toast("🏦", `<b>${inr(+T.amt)}</b> taken from ${esc(acctLabel(acctOf(T.id)) || "the bank")} and added to spends.`); }
   function undoBuy(){ if (!BOUGHT) return;
     if (BOUGHT.spendId) { const x = (MONEY.spends || []).find(y => y.id === BOUGHT.spendId);
       if (x) { if (x.bankId) bankMove(x.bankId, -spSign(x) * (+x.amount || 0)); MONEY.spends = MONEY.spends.filter(y => y.id !== x.id); moneySave(); } }
-    else if (BOUGHT.take && BOUGHT.take.amt) { bankMove(BOUGHT.take.id, +BOUGHT.take.amt); moneySave(); }
-    BOUGHT = null; boughtSave(); toast("↩", "Purchase undone — the bank money is back and so is the iPhone tab."); }
+    else if (BOUGHT.take && BOUGHT.take.amt && !BOUGHT.take.pending) { bankMove(BOUGHT.take.id, +BOUGHT.take.amt); moneySave(); }
+    BOUGHT = null; boughtSave(); toast("↩", "Purchase undone — the iPhone tab is back."); }
   document.addEventListener("click", e => {
     if (e.target.closest("#boughtBtn")) openBuy();
     if (e.target.closest("#buyCancel") || e.target === $("buyOv")) closeBuy();
     if (e.target.closest("#buyGo")) confirmBuy();
+    if (e.target.closest("[data-btake]")) { const t = e.target.closest("[data-btake]");
+      if (t.dataset.armed !== "1") { t.dataset.armed = "1"; const l = t.textContent; t.textContent = "Tap again to take it"; setTimeout(() => { t.dataset.armed = ""; t.textContent = l; }, 3000); return; }
+      takeBankPart(); }
     if (e.target.closest("#boughtShow")) { BOUGHT.hidden = false; boughtSave(); showView("iphone"); }
     if (e.target.closest("#boughtUndo,[data-bundo]")) { const u = e.target.closest("#boughtUndo,[data-bundo]"), lbl = u.textContent;
       if (u.dataset.armed !== "1") { u.dataset.armed = "1"; u.textContent = "Tap again to undo"; setTimeout(() => { u.dataset.armed = ""; u.textContent = lbl; }, 3000); return; }
@@ -1783,9 +1793,6 @@ body.mro .sipbar{display:none}
   function fitLists(){ document.querySelectorAll("#mGrid .mlist").forEach(l => { const r = [...l.children].filter(e => e.classList.contains("mrow")).slice(0, 4);
     }); }
   function renderMoney(){
-    try { if (BOUGHT && BOUGHT.take && +BOUGHT.take.amt > 0 && !BOUGHT.spendId && (!CLOUD.user || CLOUD.moneyReady) && !document.body.classList.contains("mro")) {
-      const sp = { id: Date.now().toString(36) + "ip", kind: "out", date: todayKey(), amount: +BOUGHT.take.amt, name: "📱 iPhone 18 Pro Max (bank part)", bankId: BOUGHT.take.id, updated: todayKey() };
-      (MONEY.spends = MONEY.spends || []).push(sp); BOUGHT.spendId = sp.id; try { localStorage.setItem(MK, JSON.stringify(MONEY)); } catch(e){} CLOUD.putSetting("money", MONEY); boughtSave(); } } catch(e){}
     if (!$("mGrid")) return; try { fdAlerts(); } catch(e){} try { renderTips(); } catch(e){}
     const M = MONEY, bank = mSum(M.banks, "amount"), fd = mSum(M.fds, "amount");
     const vSum = k => (M[k] || []).reduce((a, x) => a + itemValue(k, x), 0), stV = vSum("stocks"), mfV = vSum("mfs");
