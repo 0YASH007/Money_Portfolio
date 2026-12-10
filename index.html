@@ -9,7 +9,7 @@
 <link rel="icon" id="favicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💎</text></svg>">
 <title>iPhone 18 Pro Max Fund</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
-<meta name="build" content="2026-12-10-ad">
+<meta name="build" content="2026-12-10-ae">
 <script>
 /* self-update: if the server has a newer build than this cached copy, reload once */
 (function(){ try { var mine = document.querySelector('meta[name="build"]').content;
@@ -518,9 +518,13 @@
   .ustage.s4 .uf.front{filter:brightness(1.12) saturate(1.15) drop-shadow(0 0 26px rgba(143,208,255,.95)) drop-shadow(0 0 70px rgba(120,190,255,.7))}
   /* the big phone itself is the "I bought it" button */
   .stage.buyable{cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .stage.buyable .photo,.stage.buyable .phone{animation:phGlow 2.6s ease-in-out infinite}
-  @keyframes phGlow{50%{filter:drop-shadow(0 0 18px rgba(143,208,255,.55))}}
-  .stage.buyable:active .photo,.stage.buyable:active .phone{transform:scale(.97);transition:transform .15s}
+  /* glow on the inner layers only, so the phone keeps its own position and floating animation */
+  .stage.buyable .tilt,.stage.buyable .phone{animation:phGlow 2.6s ease-in-out infinite}
+  @keyframes phGlow{50%{filter:drop-shadow(0 0 16px rgba(143,208,255,.6))}}
+  .stage.buyable{transition:transform .18s cubic-bezier(.2,1.6,.4,1)}
+  .stage.buyable.press{transform:scale(.95)}
+  .tapring{position:fixed;z-index:60;width:16px;height:16px;margin:-8px;border-radius:50%;border:2px solid rgba(190,230,255,.95);pointer-events:none;animation:tapRing .6s ease-out forwards}
+  @keyframes tapRing{to{transform:scale(14);opacity:0;border-width:.5px}}
   .stagebuy{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);z-index:6;border:0;cursor:pointer;white-space:nowrap;
     padding:10px 18px;border-radius:999px;font:800 14px Sora,sans-serif;color:#06213a;background:linear-gradient(135deg,#ffffff,#bfe3ff 55%,#8fd0ff);
     box-shadow:0 10px 26px rgba(0,0,0,.45),0 0 0 0 rgba(143,208,255,.6);animation:sbPulse 2s ease-out infinite,sbBob 3s ease-in-out infinite}
@@ -1090,7 +1094,11 @@ body.mro .sipbar{display:none}
     else if (BOUGHT.take && BOUGHT.take.amt && !BOUGHT.take.pending) { bankMove(BOUGHT.take.id, +BOUGHT.take.amt); moneySave(); }
     BOUGHT = null; boughtSave(); toast("↩", "Purchase undone — the iPhone tab is back."); }
   document.addEventListener("click", e => {
-    if (e.target.closest("#boughtBtn") || (e.target.closest("#stage.buyable") && !e.target.closest("#phPick,#phRemove,input"))) openBuy();
+    if (e.target.closest("#boughtBtn")) openBuy();
+    else if (e.target.closest("#stage.buyable") && !e.target.closest("#phPick,#phRemove,input")) { const st = $("stage");
+      if (!calm()) { const r = document.createElement("i"); r.className = "tapring"; r.style.left = e.clientX + "px"; r.style.top = e.clientY + "px"; document.body.appendChild(r); setTimeout(() => r.remove(), 650);
+        st.classList.add("press"); setTimeout(() => st.classList.remove("press"), 160); try { navigator.vibrate && navigator.vibrate(12); } catch(_){} }
+      setTimeout(openBuy, calm() ? 0 : 260); }
     if (e.target.closest("#buyCancel") || e.target === $("buyOv")) closeBuy();
     if (e.target.closest("#buyGo")) confirmBuy();
     if (e.target.closest("[data-btake]")) { const t = e.target.closest("[data-btake]");
