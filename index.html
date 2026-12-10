@@ -965,8 +965,7 @@ body.mro .sipbar{display:none}
     const vi = $("v-iphone"); if (boughtHidden() && vi && !vi.hidden && location.hash !== "#bought" && VIEWS_READY) showView("money"); }
   function renderBought(){ const el = $("boughtBox"); if (!el) return; const ro = document.body.classList.contains("ro") || document.body.classList.contains("mro");
     $("ipEyebrow").textContent = BOUGHT ? "Purchased 🎉" : "Next upgrade"; applyBoughtTab();
-    { const rb = $("ringUndoBox"); if (rb) rb.innerHTML = BOUGHT && !ro ? `<div class="bdone">📱 <b>iPhone marked purchased</b> on ${new Date(BOUGHT.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}${+BOUGHT.price ? ` for <b>${inr(+BOUGHT.price)}</b>` : ""}
-      <div>Tapped it by mistake? Undo puts the money back in the bank and brings the iPhone tab back.</div><button class="btn-s" data-bundo>↺ Undo iPhone purchase</button></div>` : `<div class="bdone" style="background:rgba(143,208,255,.06);border-color:rgba(143,208,255,.25)">📱 <b>iPhone not marked as purchased yet</b><div>Once you tap the phone button on the iPhone tab and confirm, the <b>↺ Undo iPhone purchase</b> button appears here.</div><div style="font-size:11px;opacity:.6">build 2026-12-10 · ring-undo</div></div>`; }
+    { const rb = $("ringUndoBox"); if (rb) rb.innerHTML = BOUGHT && !ro ? `<button class="btn-s" data-bundo title="Undo the iPhone purchase">↺ Undo iPhone</button>` : ""; }
     if (!BOUGHT) { el.innerHTML = ro ? "" : `<button class="ibuy" id="boughtBtn" aria-label="I bought my iPhone — mark it as purchased"><span class="isl"><span>Bought it? 🛍️</span></span><span class="shine"></span>
       <span class="ic">🛍️</span><span class="t1">I bought it</span><span class="t2">Tap to finish</span><span class="bar"></span></button><div class="ibhint">Tap the phone once you've bought it</div>`; return; }
     const d = new Date(BOUGHT.date + "T00:00:00"), ac = new Date(d); ac.setDate(ac.getDate() + 60);
