@@ -408,6 +408,9 @@
   .mmore{display:none}
   .maddbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:16px;background:#0f2a22;border:1px solid rgba(16,185,129,.5);color:#e8fff6;box-shadow:0 8px 30px rgba(0,0,0,.4);font-size:14px}
   .cguide{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 8px;font-size:13px}.cguide>div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed rgba(127,140,170,.2)}.cguide>div:last-child{border:0}.cguide>div span:last-child{text-align:right;color:var(--muted)}.cguide .ev{color:var(--mint,#10b981)}
+  .cask{border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.07);border-radius:12px;padding:10px;margin:0 0 8px;font-size:13.5px}.cask label{display:flex;flex-direction:column;gap:6px;font-weight:700}
+  .cask input{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:9px 11px;font:500 14px Sora,sans-serif}
+  .cask #cAns>div{margin-top:6px}.cbest small{color:var(--muted)}.cpct{color:var(--mint,#10b981);font-weight:700}.cnext{font-size:12.5px;color:var(--muted)}
   .cardhint{width:100%;font-size:12.5px;color:var(--mint,#10b981)}.cardhint:empty{display:none}
   /* phones/tablets: no box-inside-the-page scrolling (it traps your swipe) — show 4, then "Show all" */
   @media (hover:none) and (pointer:coarse){
@@ -1260,15 +1263,55 @@ body.mro .sipbar{display:none}
     const v = prompt(`Amount paid towards ${c.name}${bk ? " from " + bk.name : ""} (₹):`, +c.amount || ""); if (v === null) return; const a = +String(v).replace(/,/g, ""); if (!(a > 0)) return;
     c.amount = Math.round(((+c.amount || 0) - a) * 100) / 100; c.updated = todayKey(); if (bk) bankMove(bk.id, -a);
     moneySave(); toast("💳", `${inr(a)} paid to ${esc(c.name)}${bk ? ` · taken from ${esc(bk.name)}` : " · pick “Bill paid from” (✎) to also update a bank"}.`); });
-  // spends: suggest the best card for what you typed (from each card's "Best for")
-  function bestCardFor(text){ const t = String(text || "").toLowerCase(); if (t.length < 3) return null;
+  // ---------- built-in card advisor: where you're paying → which of YOUR cards gives the most back ----------
+  // value back in %, as researched Dec 2026 (rewards change — the card's own "Best for" words still win when they match)
+  const SPEND_CATS = [
+    ["amazon", /amazon/i], ["fooddel", /swiggy|zomato|zepto cafe|eatsure|food deliver/i],
+    ["upi", /\bupi\b|qr|scan|kirana|vegetable|sabzi|auto|rickshaw|chai|tea stall|local shop|paan/i],
+    ["fuel", /fuel|petrol|diesel|\bhp\b|hpcl|bpcl|indian oil|iocl|shell|cng/i],
+    ["rent", /rent|school|college|tuition|fees|education|income tax|property tax|\btax\b|maintenance|society/i],
+    ["bills", /electric|mseb|adani|tata power|bescom|water bill|gas bill|mahanagar|broadband|wifi|recharge|dth|postpaid|insurance|lic|premium/i],
+    ["forex", /abroad|international|foreign|usd|dollar|euro|forex|overseas|dubai|thailand|singapore|london|\$/i],
+    ["travel", /flight|airline|indigo|air india|akasa|vistara|makemytrip|mmt|goibibo|cleartrip|ixigo|easemytrip|hotel|booking\.com|agoda|airbnb|oyo|holiday|trip/i],
+    ["local", /irctc|train|metro|bus|redbus|uber|ola|rapido|cab|taxi|toll|fastag/i],
+    ["movies", /movie|bookmyshow|bms|pvr|inox|cinepolis|district|concert|event/i],
+    ["dining", /restaurant|dining|dinner|lunch|cafe|café|starbucks|mcdonald|domino|pizza|kfc|burger|bar|pub|eat/i],
+    ["grocery", /bigbasket|blinkit|zepto|instamart|dmart|d-mart|grocery|groceries|jiomart|reliance fresh|nature'?s basket|star bazaar/i],
+    ["online", /myntra|flipkart|ajio|nykaa|meesho|tata ?cliq|croma|reliance digital|vijay sales|apple store|decathlon|lenskart|firstcry|pepperfry|ikea|uniqlo|h&m|zara|westside|shoppers stop|lifestyle|online|shopping|clothes|shoes|electronics|phone|laptop/i]];
+  const CARD_KB = [   // [card-name pattern, { category: [% value back, note] }, default %, extra note]
+    [/amazon/i, { amazon: [5, "5% on Amazon for Prime members (3% without Prime)"], travel: [5, "5% on flights/hotels booked on Amazon (Prime; 3% without)"], bills: [2, "2% on bills & recharges paid through Amazon Pay"], rent: [0, "no cashback on rent, tax, education"], fuel: [0, "fuel: no cashback"] }, 1, ""],
+    [/eterna/i, { online: [3.75, "15 pts/₹100 ≈ 3.75% on online shopping (cap 5,000 pts per statement ≈ ₹33k)"], dining: [3.75, "≈ 3.75% on dining (same 5,000-pt cap)"], fooddel: [3.75, "counted as online/dining ≈ 3.75% (cap applies)"], movies: [3.75, "≈ 3.75% on movies (cap applies)"], travel: [3.75, "≈ 3.75% on travel (cap applies)"], amazon: [3.75, "online ≈ 3.75% (cap applies)"], fuel: [0, "no points on fuel"], rent: [0, "no points on rent/education"], forex: [0.75, "2% forex mark-up"] }, 0.75, ""],
+    [/diners/i, { fooddel: [5, "5X points on Swiggy & Zomato (≈5% if redeemed for flights/hotels)"], travel: [5, "up to 10X when booked through HDFC SmartBuy (book there, not directly)"], forex: [0.66, "~1.75–2% forex mark-up"], fuel: [0, "no points on fuel"], rent: [0, "no points on rent/education"] }, 1, "Diners isn't accepted everywhere offline"],
+    [/scapia/i, { forex: [2, "0% forex mark-up — no extra charge abroad / on foreign sites"], travel: [4, "20% Scapia coins (≈4%) when booked in the Scapia app"], fuel: [0, "no rewards on fuel"], rent: [0, "no rewards on rent/education/govt"] }, 2, "coins can only be used for travel in the Scapia app"],
+    [/\buni\b|yes ?bank/i, { forex: [1.5, "0% forex mark-up + 1% Uni Coins"], fuel: [0, "no rewards on fuel"], bills: [0, "no rewards on utilities"], rent: [0, "no rewards on rent, education"] }, 1, ""],
+    [/coral|rupay/i, { upi: [0.5, "works on UPI (RuPay) · ~2 pts/₹100"], fuel: [1, "1% fuel surcharge waiver at HPCL pumps"], rent: [0, "no points"] }, 0.5, ""],
+    [/tiger|indusind/i, { forex: [0.5, "1.5% forex mark-up"], fuel: [0, "no points on fuel"], rent: [0, "no points on rent/education"] }, 1, "≈1–2%: points grow with your monthly spend (up to 6X)"]];
+  const catOf = t => { for (const [c, re] of SPEND_CATS) if (re.test(t)) return c; return "general"; };
+  const CAT_NAME = { amazon: "Amazon", fooddel: "food delivery", upi: "UPI / QR", fuel: "fuel", bills: "bills & rent", forex: "international", travel: "travel", movies: "movies", dining: "dining", grocery: "groceries", online: "online shopping", rent: "rent & fees", local: "trains & cabs", general: "this kind of spend" };
+  function cardAdvice(text){ const t = String(text || "").trim(); if (t.length < 2) return null; const cat = catOf(t), tl = t.toLowerCase(), out = [];
+    for (const c of MONEY.cards || []) { const kb = CARD_KB.find(k => k[0].test(c.name || "")); let pct = kb ? kb[2] : (+c.base || 0), why = kb ? `${kb[2]}% on everything` : (c.base ? `${c.base}% (your note)` : "no reward info");
+      if (kb && kb[1][cat]) { [pct, why] = kb[1][cat]; }
+      if (cat === "upi" && !/coral|rupay/i.test(c.name)) { pct = -1; why = "can't be used on UPI (only RuPay cards can)"; }
+      const own = String(c.best || "").toLowerCase().split(/[,/;]+/).map(x => x.trim()).filter(x => x.length >= 3).find(w => tl.includes(w) || w.includes(tl));
+      if (own && +c.top > pct) { pct = +c.top; why = `${c.top}% (your “Best for”: ${own})`; }
+      const lim = +c.limit || 0, free = lim ? lim - (+c.amount || 0) : Infinity;
+      out.push({ c, pct, why: why + (kb && kb[3] && pct >= 0 ? " · " + kb[3] : ""), free }); }
+    out.sort((a, b) => b.pct - a.pct || b.free - a.free); return { cat, list: out }; }
+  // spends: suggest the best card for what you typed
+  function bestCardFor(text){ const a = cardAdvice(text); if (a && a.list.length && a.list[0].pct > 0) return { c: a.list[0].c, w: CAT_NAME[a.cat], why: a.list[0].why }; const t = String(text || "").toLowerCase(); if (t.length < 3) return null;
     for (const c of MONEY.cards || []) for (const w of String(c.best || "").toLowerCase().split(/[,/;]+/).map(x => x.trim()).filter(x => x.length >= 3)) if (t.includes(w) || w.includes(t)) return { c, w }; return null; }
   document.addEventListener("input", e => { const i = e.target; if (!i.matches || !i.matches('.mform[data-msec="spends"] [data-mf="name"]')) return; const box = i.closest(".mform"), sel = box.querySelector('[data-mf="bankId"]');
     let h = box.querySelector(".cardhint"); if (!h) { h = document.createElement("div"); h.className = "cardhint"; box.appendChild(h); }
     const m = bestCardFor(i.value); if (!m) { h.innerHTML = ""; return; }
     if (sel && !sel.dataset.touched) sel.value = m.c.id;
-    h.innerHTML = `💡 Use <b>💳 ${esc(m.c.name)}</b> for ${esc(m.w)}${m.c.reward ? ` — ${esc(m.c.reward)}` : ""}`; });
+    h.innerHTML = `💡 Use <b>💳 ${esc(m.c.name)}</b> for ${esc(m.w)} — ${esc(m.why || m.c.reward || "")}`; });
   document.addEventListener("change", e => { if (e.target.matches && e.target.matches('.mform[data-msec="spends"] [data-mf="bankId"]')) e.target.dataset.touched = "1"; });
+  let CASK = "";
+  function caskHTML(t){ const a = cardAdvice(t); if (!a) return ""; const L = a.list.filter(o => o.pct >= 0); if (a.cat === "rent" && !L.some(o => o.pct > 0)) return `<div class="cbest">🏦 Pay from your <b>bank account</b> — none of your cards give anything on rent, fees or tax.</div>`; if (!L.length) return `<div class="mut">No card fits — pay by UPI from your bank or cash.</div>`;
+    const tip = a.cat === "online" || a.cat === "amazon" || a.cat === "travel" ? `<div class="mut">Also check the payment page for a bank offer (often 10% instant discount on one bank's cards) — it can beat these.</div>` : a.cat === "rent" ? `<div class="mut">Cards give nothing on rent, fees and tax, and apps add a 1–2% charge — pay these from your bank.</div>` : a.cat === "bills" ? `<div class="mut">Pay bills inside the Amazon app with Amazon Pay to get the 2%.</div>` : a.cat === "fuel" ? `<div class="mut">Fuel earns almost nothing on any card; use the one with a surcharge waiver.</div>` : "";
+    return `<div class="cbest">✅ Use <b>${esc(L[0].c.name)}</b> <span class="cpct">${L[0].pct > 0 ? "≈ " + L[0].pct + "% back" : ""}</span><br><small>${esc(L[0].why)}</small></div>` +
+      (L[1] ? `<div class="cnext">2nd: <b>${esc(L[1].c.name)}</b> ${L[1].pct > 0 ? "≈ " + L[1].pct + "%" : ""}${L[2] ? ` · 3rd: <b>${esc(L[2].c.name)}</b> ${L[2].pct > 0 ? "≈ " + L[2].pct + "%" : ""}` : ""}</div>` : "") + tip; }
+  document.addEventListener("input", e => { if (e.target.id !== "cAsk") return; CASK = e.target.value; $("cAns").innerHTML = caskHTML(CASK); });
   const MSHOWALL = new Set();
   document.addEventListener("click", e => { const b = e.target.closest("[data-mmore]"); if (!b) return; const k = b.dataset.mmore, l = b.previousElementSibling;
     if (MSHOWALL.has(k)) { MSHOWALL.delete(k); l.classList.remove("all"); b.textContent = `▾ Show all ${l.querySelectorAll(".mrow").length}`; b.closest(".card").scrollIntoView({ block: "nearest" }); }
@@ -1542,8 +1585,11 @@ body.mro .sipbar{display:none}
         ${sec.key === "cards" && allCount ? (() => { const cs = (M.cards || []).map(c => ({ c, d: cardDates(c) })).filter(o => o.d).sort((a, b) => b.d.free - a.d.free);
           const dueSoon = (M.cards || []).filter(c => +c.amount > 0 && (cardDates(c) || {}).toDue <= 5);
           const R = (M.cards || []).filter(c => +c.top > 0).sort((a, b) => +b.top - +a.top), gen = c => /anything else|general|everything/i.test(c.best || "") ? 1 : 0, E = (M.cards || []).filter(c => +c.base > 0).sort((a, b) => +b.base - +a.base || gen(b) - gen(a))[0];
-          const guide = R.length || E ? `<div class="cguide"><b>🏆 Which card to use</b>${R.map(c => `<div><span>${esc(c.name)}</span><span><b>${+c.top}%</b> on ${esc(String(c.best || "its categories").split(",").slice(0, 2).join(", "))}</span></div>`).join("")}${E ? `<div class="ev"><span>Everything else</span><span><b>${esc(E.name)}</b> · ${+E.base}%</span></div>` : ""}</div>` : "";
-          return guide + (cs.length ? `<div class="siptop"><div>🛒 For a big purchase today use <b>${esc(cs[0].c.name)}</b> — ${cs[0].d.free} days before you pay${cs.length > 1 ? ` (${esc(cs[cs.length - 1].c.name)}: only ${cs[cs.length - 1].d.free})` : ""}</div></div>` : "") +
+          const ask = `<div class="cask"><label>🛍️ Where are you paying?<input id="cAsk" placeholder="e.g. Myntra, Swiggy, petrol, abroad" autocomplete="off" value="${esc(CASK)}"></label><div id="cAns">${caskHTML(CASK)}</div></div>`;
+          const rowsG = [["Amazon", "amazon"], ["Myntra / Flipkart", "myntra"], ["Swiggy / Zomato", "swiggy"], ["Restaurants", "restaurant"], ["Movies", "bookmyshow"], ["Flights / hotels", "flight"], ["Abroad / foreign sites", "abroad"], ["UPI / QR", "upi"], ["Everything else", "misc spend"]]
+            .map(([lab, q]) => { const a = cardAdvice(q), o = a && a.list.find(x => x.pct >= 0); return o && o.pct > 0 ? `<div><span>${lab}</span><span><b>${esc(o.c.name)}</b> · ${o.pct}%</span></div>` : ""; }).join("");
+          const guide = rowsG ? `<div class="cguide"><b>🏆 Which card to use</b>${rowsG}</div>` : "";
+          return ask + guide + (cs.length ? `<div class="siptop"><div>🛒 For a big purchase today use <b>${esc(cs[0].c.name)}</b> — ${cs[0].d.free} days before you pay${cs.length > 1 ? ` (${esc(cs[cs.length - 1].c.name)}: only ${cs[cs.length - 1].d.free})` : ""}</div></div>` : "") +
             (dueSoon.length ? `<div class="siptop" style="border-color:rgba(255,90,90,.5)"><div>⏰ Pay soon: ${dueSoon.map(c => `<b>${esc(c.name)}</b> ${inr(+c.amount)} by ${mDate(isoD(cardDates(c).billDue))}`).join(" · ")}. Always pay the full amount — card interest is ~36–42% a year.</div></div>` : ""); })() : ""}
         ${sec.key === "sips" && allCount ? (() => { const k = monKey(), L = M.sips || [], st = s => L.filter(x => ((x.mon || {})[k] || {}).s === s), pd = st("paid"), pz = st("paused"), pend = L.length - pd.length - pz.length;
           return `<div class="siptop"><div><b>${monName(k)}</b> · ✅ ${pd.length} paid${pd.length ? " (" + inr(pd.reduce((a, x) => a + (+x.mon[k].a || 0), 0)) + ")" : ""} · ⏸ ${pz.length} paused · ⏳ ${pend} to go</div>${pend ? `<div class="sipbar"><button class="btn-s sipb ok" data-msipall="paid">✅ Mark all paid</button><button class="btn-s sipb" data-msipall="paused">⏸ Pause all</button></div>` : ""}</div>`; })() : ""}
