@@ -406,6 +406,7 @@
   #mGrid{align-items:stretch;grid-auto-rows:1fr;row-gap:14px} #mGrid>.card{margin-top:0!important} #mGrid>.card{display:flex;flex-direction:column} #mGrid>.card>.mlist{flex:1 1 auto}
   .mlist{height:232px;max-height:none!important;overflow-y:auto;overscroll-behavior:auto;margin-right:-6px;padding-right:6px;scrollbar-width:thin}
   .mmore{display:none}
+  .bought{text-align:center;margin:8px 0 4px}.bdone{display:inline-block;text-align:left;padding:10px 14px;border-radius:14px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.45);font-size:14px;line-height:1.6}.bdone .btn-s{margin-top:6px}
   .maddbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:16px;background:#0f2a22;border:1px solid rgba(16,185,129,.5);color:#e8fff6;box-shadow:0 8px 30px rgba(0,0,0,.4);font-size:14px}
   .cguide{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 8px;font-size:13px}.cguide>div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed rgba(127,140,170,.2)}.cguide>div:last-child{border:0}.cguide>div span:last-child{text-align:right;color:var(--muted)}.cguide .ev{color:var(--mint,#10b981)}
   .cask{border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.07);border-radius:12px;padding:10px;margin:0 0 8px;font-size:13.5px}.cask label{display:flex;flex-direction:column;gap:6px;font-weight:700}
@@ -530,13 +531,14 @@ body.mro .sipbar{display:none}
 
   <div class="layout"><div class="lcol">
   <section class="hero">
-    <div class="eyebrow">Next upgrade</div>
+    <div class="eyebrow" id="ipEyebrow">Next upgrade</div>
     <h1>iPhone 18 Pro Max</h1>
     <div class="saved-big top">
       <div class="k">Saved so far</div>
       <div class="v num" id="sSaved">₹0</div>
       <div class="of">of <b class="num" id="target">₹—</b></div>
     </div>
+    <div class="bought" id="boughtBox"></div>
     <div class="variant"><span><i class="sw"></i>Glacier Blue</span><span>256 GB</span>
       <span class="phbtn" id="phPick">📷 Change photo<input type="file" accept="image/*" id="phFile" aria-label="Choose a phone photo"></span>
       <button class="phbtn" id="phRemove" hidden>↺ Default photo</button></div>
@@ -854,7 +856,23 @@ body.mro .sipbar{display:none}
   const TARGET_INR = 132000;
   const target = () => TARGET_INR;
   const saved = () => state.deposits.reduce((a, d) => a + (+d.amount || 0), 0);
-  function render(){
+  // ---------- purchased ----------
+  let BOUGHT = null; try { BOUGHT = JSON.parse(localStorage.getItem(LS + "_bought") || "null"); } catch(e){}
+  function boughtSave(){ try { localStorage.setItem(LS + "_bought", JSON.stringify(BOUGHT)); } catch(e){} CLOUD.putSetting("bought", { v: BOUGHT }); renderBought(); }
+  function renderBought(){ const el = $("boughtBox"); if (!el) return; const ro = document.body.classList.contains("ro") || document.body.classList.contains("mro");
+    $("ipEyebrow").textContent = BOUGHT ? "Purchased 🎉" : "Next upgrade";
+    if (!BOUGHT) { el.innerHTML = ro ? "" : `<button class="btn-s" id="boughtBtn">🎉 Mark as purchased</button>`; return; }
+    const d = new Date(BOUGHT.date + "T00:00:00"), ac = new Date(d); ac.setDate(ac.getDate() + 60);
+    const acDays = Math.round((ac - new Date(new Date().toDateString())) / 864e5), S = Math.max(0, saved()), P = +BOUGHT.price || 0;
+    el.innerHTML = `<div class="bdone">✅ <b>Purchased on ${d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</b>${P ? ` for <b>${inr(P)}</b>` : ""}
+      ${P ? `<div>Saved ${inr(S)} — ${S >= P ? `<span class="up">covered it fully${S > P ? `, ${inr(S - P)} left over` : ""}</span>` : `${(S / P * 100).toFixed(0)}% of the price; ${inr(P - S)} came from elsewhere`}</div>` : ""}
+      ${acDays >= 0 ? `<div>🛡️ AppleCare+ can be added until <b>${ac.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</b> (${acDays} day${acDays === 1 ? "" : "s"} left) — Settings › General › About › Add AppleCare+ Coverage</div>` : ""}
+      ${ro ? "" : `<button class="btn-s" id="boughtUndo">↺ Undo</button>`}</div>`; }
+  document.addEventListener("click", e => {
+    if (e.target.closest("#boughtBtn")) { const v = prompt("Price you paid (₹):", target()); if (v === null) return; const dt = prompt("Purchase date (YYYY-MM-DD):", new Date().toISOString().slice(0, 10)); if (dt === null) return;
+      BOUGHT = { date: /^\d{4}-\d{2}-\d{2}$/.test(dt.trim()) ? dt.trim() : new Date().toISOString().slice(0, 10), price: +String(v).replace(/[,₹\s]/g, "") || 0 }; boughtSave(); toast("🎉", "Congratulations on the iPhone 18 Pro Max!"); }
+    if (e.target.closest("#boughtUndo")) { BOUGHT = null; boughtSave(); } });
+  function render(){ renderBought();
     const T = target(), S = Math.max(0, saved()), L = Math.max(0, T - S);
     const pct = Math.min(100, T ? S / T * 100 : 0);
     countTo("sSaved", S, inr); countTo("sLeft", L, v => L > 0 ? inr(v) : "Done 🎉");
@@ -2095,6 +2113,7 @@ body.mro .sipbar{display:none}
         ringFill(); ringCalc(); applying = false; }, () => {}));
       unsubs.push(setDoc("money").onSnapshot(s => { if (!s.metadata.fromCache) CLOUD.moneyReady = true; if (!s.exists || s.metadata.hasPendingWrites) return;
         applying = true; MONEY = Object.assign(MONEY_BLANK(), s.data()); try { localStorage.setItem(MK, JSON.stringify(MONEY)); } catch(e){} renderMoney(); applying = false; }, () => {}));
+      unsubs.push(setDoc("bought").onSnapshot(s => { if (!s.exists || s.metadata.hasPendingWrites) return; BOUGHT = s.data().v || null; try { localStorage.setItem(LS + "_bought", JSON.stringify(BOUGHT)); } catch(e){} renderBought(); }));
       unsubs.push(setDoc("prefs").onSnapshot(s => { if (!s.exists || s.metadata.hasPendingWrites) return; const b = s.data().basis;
         if (b && b !== basis) { basis = b; try { localStorage.setItem(LS + "_basis", b); } catch(e){} render(); hint(); } }, () => {}));
       unsubs.push(setDoc("photo").onSnapshot(s => { if (!s.exists || s.metadata.hasPendingWrites) return; const d = s.data().data || null;
