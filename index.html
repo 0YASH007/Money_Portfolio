@@ -1742,7 +1742,8 @@ body.mro .sipbar{display:none}
     for (const [f, ph, t] of sec.fields) { const el = $("mEdBody").querySelector(`[data-medf="${f}"]`); if (!el || el.readOnly) continue; const v = el.value.trim();
       x[f] = t === "n" ? (v === "" ? "" : +v.replace(/,/g, "")) : v; }
     const main = k === "stocks" ? "qty" : k === "mfs" ? "units" : "amount";
-    if (!(+x[main] > 0)) { toast("✍️", "The " + (main === "amount" ? "amount" : main === "qty" ? "quantity" : "units") + " must be more than 0."); return; }
+    if (k === "cards") { if (!x.name) { toast("✍️", "Give the card a name."); return; } x.amount = +x.amount || 0; }   // a card can owe ₹0
+    else if (!(+x[main] > 0)) { toast("✍️", "The " + (main === "amount" ? "amount" : main === "qty" ? "quantity" : "units") + " must be more than 0."); return; }
     if (before) { bankMove(before.bankId, -before.sign * before.amount); bankMove(x.bankId || "", spSign(x) * (+x.amount || 0)); }
     x.updated = todayKey(); moneySave(); $("mEdModal").hidden = true; MED = null; toast("✅", "Saved."); };
   // ---------- portfolio upload (CSV / Excel from Zerodha, Groww, Upstox, Coin, CAMS, KFintech…) ----------
