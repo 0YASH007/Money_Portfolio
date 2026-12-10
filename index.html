@@ -488,8 +488,16 @@
   .ucap small{display:block;margin-top:6px;font:600 13px Sora,sans-serif;color:var(--muted)}
   .ustage.s3 .ucap{opacity:1;transform:none}.ustage.s5 .ucap{opacity:0}
   /* unboxing with real phone pictures: box photo as the lid, the phone rises showing its back, flips to a screen that lights up */
-  .ustage .ubox{width:min(60vw,290px);aspect-ratio:1086/1448}
-  .ustage .ub-lid{inset:0;padding:0;background:none;box-shadow:0 30px 70px rgba(0,0,0,.6);overflow:hidden;border-radius:10px}
+  .ustage .ubox{width:min(52vw,250px);aspect-ratio:713/1287;transform-style:preserve-3d}
+  /* box bottom: white tray with depth */
+  .ustage .ub-base{border-radius:7px;background:linear-gradient(170deg,#ffffff,#f2f4f6 60%,#dfe4e9);box-shadow:0 40px 80px rgba(0,0,0,.65),0 8px 0 -1px #cfd5db,0 9px 0 0 #b9c1c9}
+  .ustage .ub-base::after{inset:5%;border-radius:5px;background:linear-gradient(180deg,#e4e9ee,#f7f9fb);box-shadow:inset 0 10px 22px rgba(0,0,0,.2)}
+  /* lid: the photo, with a white rim and a visible edge so it reads as a real box */
+  .ustage .ub-lid{inset:-1.5%;padding:0;background:#fff;border-radius:8px;overflow:hidden;transform-origin:50% 0;
+    box-shadow:0 30px 60px rgba(0,0,0,.55),0 7px 0 -1px #e3e7eb,0 8px 0 0 #c2c9d0,inset 0 1px 0 #fff;transition:none}
+  .ustage .ub-lid::after{content:"";position:absolute;inset:0;background:linear-gradient(125deg,rgba(255,255,255,.55),rgba(255,255,255,0) 35%,rgba(255,255,255,0) 70%,rgba(255,255,255,.25));pointer-events:none}
+  .ustage.s2 .ub-lid{transform:none;animation:lidOff 1.1s cubic-bezier(.55,0,.35,1) forwards}
+  @keyframes lidOff{0%{transform:none}30%{transform:translateY(-6%) rotateX(18deg)}100%{transform:translateY(-130vh) rotateX(55deg) rotateZ(-8deg)}}
   .ustage .ub-lid img{width:100%;height:100%;object-fit:cover;display:block}
   .ustage .uphone{width:76%;aspect-ratio:441/902;padding:0;background:none;border-radius:15%/7.3%;box-shadow:none;perspective:1100px;top:48%}
   .uflip{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform 1.1s cubic-bezier(.3,1.3,.4,1)}
