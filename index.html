@@ -1578,34 +1578,62 @@ body.mro .sipbar{display:none}
 
 
 
-  // ---------- saving tips: a few based on your own numbers, then general ones ----------
-  function renderTips(){ const el = $("mTips"); if (!el) return; const M = MONEY, tips = [];
-    const bank = mSum(M.banks, "amount"), sip = mSum(M.sips, "amount"), emi = (M.emis || []).reduce((a, x) => a + myPart(x), 0), tk = todayKey(), mk = tk.slice(0, 7);
+  // ---------- money check-up: advice worked out from your own numbers only (no generic tips) ----------
+  function loanInfo(){ let H = null; try { H = JSON.parse(localStorage.getItem("homeloan_v1") || "null"); } catch(e){} const ln = H && H.loan; if (!ln) return null;
+    const tk = todayKey(), rs = [...(ln.rates || [])].sort((a, b) => a.from < b.from ? -1 : 1); let rate = +ln.rate || 0; rs.forEach(x => { if (x.from <= tk) rate = +x.rate; });
+    const disb = (H.disb || []), pays = (H.pays || []), asOf = ln.bankAsOf || "";
+    let bal = +ln.bankOut && asOf ? +ln.bankOut : 0;
+    disb.forEach(d => { if (!(bal && asOf && d.date <= asOf)) bal += +d.amount || 0; });
+    pays.forEach(p => { if (bal && asOf && p.date <= asOf) return; if (p.type === "prepay" || (p.type === "emi" && ln.emiStart && p.date < ln.emiStart)) bal -= +p.amount || 0; });
+    const mine = (ln.payers || []).find(p => /^(me|yash)$/i.test(p.name)), myPct = mine && mine.pct != null ? +mine.pct : 100;
+    return { rate, bal: Math.max(0, bal), emi: +ln.emi || 0, emiStart: ln.emiStart || "", myPct }; }
+  function renderTips(){ const el = $("mTips"); if (!el) return; const M = MONEY, out = [];
+    const add = (icon, title, body) => out.push(`<li class="you"><b>${icon} ${title}</b><br>${body}</li>`);
+    const bank = mSum(M.banks, "amount"), fdT = mSum(M.fds, "amount"), sip = mSum(M.sips, "amount"), tk = todayKey(), mk = tk.slice(0, 7), emi = (M.emis || []).filter(x => !x.start || x.start <= tk).reduce((a, x) => a + myPart(x), 0);   // EMIs not started yet don't count
     const mon = (M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk && !isIn(x)), spMonth = mon.reduce((a, x) => a + (+x.amount || 0), 0);
-    const dayOfMonth = +tk.slice(8, 10), daysInMonth = new Date(+tk.slice(0, 4), +tk.slice(5, 7), 0).getDate();
-    if (spMonth && dayOfMonth >= 5) tips.push(`At this rate you'll spend about <b>${inr(spMonth / dayOfMonth * daysInMonth)}</b> this month. Setting a weekly cap of ${inr(spMonth / dayOfMonth * 7 * 0.85)} (15% less) would save ≈ ${inr(spMonth / dayOfMonth * daysInMonth * 0.15)}.`);
-    const byWhat = {}; mon.forEach(x => { const k = (x.name || "Other").trim().toLowerCase(); byWhat[k] = (byWhat[k] || 0) + (+x.amount || 0); });
-    const top = Object.entries(byWhat).sort((a, b) => b[1] - a[1])[0];
-    if (top && spMonth && top[1] / spMonth > 0.3 && mon.length >= 3) tips.push(`<b>${esc(top[0])}</b> is ${(top[1] / spMonth * 100).toFixed(0)}% of this month's spending (${inr(top[1])}). That's the first place to cut back.`);
-    const monthlyOut = Math.max(spMonth / Math.max(1, dayOfMonth) * 30, 0) + emi + sip;
-    if (bank && monthlyOut && bank > monthlyOut * 6) tips.push(`Your bank balance (${inr(bank)}) is more than 6 months of outgoings (≈ ${inr(monthlyOut * 6)}). Money above an emergency fund earns little in savings; an FD or a liquid fund usually pays more.`);
-    if (bank && monthlyOut && bank < monthlyOut * 3) tips.push(`Your bank balance covers less than 3 months of outgoings. Building an emergency fund of about <b>${inr(monthlyOut * 3)}–${inr(monthlyOut * 6)}</b> comes before new investments.`);
+    const dayOfMonth = +tk.slice(8, 10), daysInMonth = new Date(+tk.slice(0, 4), +tk.slice(5, 7), 0).getDate(), spPace = dayOfMonth >= 5 ? spMonth / dayOfMonth * daysInMonth : spMonth;
+    const LN = loanInfo(), lr = LN && LN.rate ? LN.rate : 0, preEmiMine = LN && LN.bal && lr && (!LN.emiStart || tk < LN.emiStart) ? LN.bal * lr / 1200 * LN.myPct / 100 : 0;
+    const essentials = spPace + emi + preEmiMine;                       // what you must pay each month (SIPs left out: you can pause them)
+    const stk = (M.stocks || []).map(x => ({ n: x.name, v: itemValue("stocks", x), inv: +x.invested || 0 })), mfs = (M.mfs || []).map(x => ({ n: x.name, v: itemValue("mfs", x), inv: +x.invested || 0, debt: /liquid|overnight|debt|gilt|money market|ultra short|low duration|short duration|corporate bond|banking & psu|banking and psu|credit risk|floater|arbitrage/i.test(x.name || "") }));
+    const eqT = stk.reduce((a, x) => a + x.v, 0) + mfs.filter(x => !x.debt).reduce((a, x) => a + x.v, 0), debtMF = mfs.filter(x => x.debt).reduce((a, x) => a + x.v, 0);
+    const safe = bank + fdT + debtMF, total = safe + eqT;
+    // 1 · emergency fund
+    if (essentials > 0) { const months = (bank + debtMF) / essentials, need6 = essentials * 6;
+      if (months < 3) add("🛟", "Emergency fund is thin", `Your must-pay costs are about <b>${inr(essentials)}/month</b> (spends at this month's pace${emi ? ", your EMI part" : ""}${preEmiMine ? ", your share of pre-EMI interest" : ""}). Bank${debtMF ? " + debt funds" : ""} cover only <b>${months.toFixed(1)} months</b>. Build it to <b>${inr(need6)}</b> before adding new equity; send new savings here first${sip ? `, and pause SIPs only if a month gets tight` : ""}.`);
+      else if (months > 9) { const extra = bank - need6; if (extra > 10000)
+        add("💤", "Too much idle cash in the bank", `Bank balances cover <b>${months.toFixed(1)} months</b> of must-pay costs. Keep <b>${inr(need6)}</b> (6 months) and put the extra <b>${inr(extra)}</b> to work: in savings (~3%) it earns ≈ ${inr(extra * 0.03)}/yr${lr ? `; on the home loan at ${lr}% it saves ≈ <b>${inr(extra * lr / 100)}/yr</b> in interest, guaranteed and tax-free` : ""}; in an FD at ~7% ≈ ${inr(extra * 0.07)}/yr before tax.`); } }
+    // 2 · FDs earning less than the home loan costs
+    if (lr) { const low = (M.fds || []).filter(x => +x.rate && +x.rate < lr && +x.amount);
+      if (low.length) { const amt = low.reduce((a, x) => a + (+x.amount), 0), earn = low.reduce((a, x) => a + (+x.amount) * (+x.rate) / 100, 0), next = low.filter(x => x.maturity).sort((a, b) => a.maturity < b.maturity ? -1 : 1)[0];
+        add("🔁", "Your FDs earn less than your loan costs", `${low.length} FD${low.length > 1 ? "s" : ""} worth <b>${inr(amt)}</b> earn${low.length > 1 ? "" : "s"} ≈ ${inr(earn)}/yr (taxable at your slab), while the loan charges <b>${lr}%</b>. The same money prepaid on the loan would save ≈ <b>${inr(amt * lr / 100)}/yr</b>. After keeping your emergency fund, consider prepaying ${next ? `when the <b>${esc(next.name)}</b> FD matures on <b>${mDate(next.maturity)}</b>` : "as they mature"} instead of renewing.`); } }
+    // 3 · FDs maturing soon
     const soon = (M.fds || []).map(x => ({ x, d: fdDays(x) })).filter(o => o.d != null && o.d >= 0 && o.d <= 30);
-    if (soon.length) tips.push(`${soon.length} FD${soon.length > 1 ? "s mature" : " matures"} within 30 days. Compare rates before it auto-renews; a 0.5% higher rate on ${inr(+soon[0].x.amount)} is ≈ ${inr(+soon[0].x.amount * 0.005)} a year.`);
-    if (emi && sip === 0) tips.push(`You have EMIs but no SIP yet. Even a small SIP (e.g. ₹1,000–2,000 a month) started now builds the habit and compounds over the loan years.`);
-    if (emi) tips.push(`Prepaying the home loan saves interest at the loan rate. The Loan tab's prepayment planner shows exactly how much a lump sum or extra monthly amount saves.`);
-    const general = [
-      "Pay yourself first: move your savings amount to a separate account (or SIP) on salary day, then spend what's left.",
-      "Use the 24-hour rule for anything non-essential over ₹2,000: wait a day before buying.",
-      "Cancel subscriptions you haven't used in the last month (OTT, apps, gym, cloud storage). Check your card statement once a quarter.",
-      "Cook at home or carry lunch 3 days a week. Food delivery is often the biggest everyday leak.",
-      "Pay credit cards in full every month; card interest is usually 36–42% a year.",
-      "Keep 3–6 months of expenses as an emergency fund before investing for higher returns.",
-      "Use tax-saving options you already qualify for: home loan interest and principal, ELSS, PPF, NPS, health insurance (check your tax regime).",
-      "Put bonuses and gifts straight into the goal (like this iPhone fund) before they get spent." ];
-    const list = [...tips.map(t => [t, 1]), ...general.slice(0, Math.max(4, 8 - tips.length)).map(t => [t, 0])];
-    el.innerHTML = `<h2><span>💡 Tips to save money</span></h2><ul>${list.map(([t, you]) => `<li class="${you ? "you" : ""}">${you ? "📊 " : "✓ "}${t}</li>`).join("")}</ul>
-      <div class="mempty" style="padding-top:8px">📊 = based on your own numbers above. General tips, not financial advice.</div>`; }
+    soon.forEach(o => add("⏰", `${esc(o.x.name)} FD matures in ${o.d} day${o.d === 1 ? "" : "s"}`, `${inr(+o.x.amount)} at ${+o.x.rate || "?"}% on ${mDate(o.x.maturity)}. Turn off auto-renew and decide: ${lr && +o.x.rate < lr ? `prepay the home loan (saves ${lr}%)` : "renew at the best rate on offer"} or top up the emergency fund.`));
+    // 4 · concentration
+    if (eqT > 0) { const all = [...stk, ...mfs.filter(x => !x.debt)].filter(x => x.v > 0).sort((a, b) => b.v - a.v), top = all[0], top3 = all.slice(0, 3).reduce((a, x) => a + x.v, 0);
+      if (top && top.v / eqT > 0.2) add("🎯", `${esc(top.n)} is ${(top.v / eqT * 100).toFixed(0)}% of your equity`, `One holding worth ${inr(top.v)} out of ${inr(eqT)}. A 30% fall in it alone would cut your equity by ≈ <b>${inr(top.v * 0.3)}</b>. Don't add more to it; send new money to other holdings or a diversified index fund until it's under 15–20%.`);
+      else if (all.length >= 5 && top3 / eqT > 0.5) add("🎯", "Top 3 holdings are over half your equity", `${all.slice(0, 3).map(x => esc(x.n)).join(", ")} = ${(top3 / eqT * 100).toFixed(0)}% (${inr(top3)}). Spread new money wider.`);
+      const tiny = all.filter(x => x.v / eqT < 0.01); if (tiny.length >= 5) add("🧹", `${tiny.length} holdings are under 1% each`, `Together only ${inr(tiny.reduce((a, x) => a + x.v, 0))} (${(tiny.reduce((a, x) => a + x.v, 0) / eqT * 100).toFixed(1)}% of equity) — e.g. ${tiny.slice(0, 4).map(x => esc(x.n)).join(", ")}. They can't move your returns but take time to track. Either build them into real positions or sell and merge into your stronger ones.`); }
+    // 5 · big losers + tax-loss
+    const losers = [...stk, ...mfs].filter(x => x.inv > 0 && x.v < x.inv * 0.8).map(x => ({ ...x, loss: x.inv - x.v })).sort((a, b) => b.loss - a.loss);
+    if (losers.length) { const L = losers.reduce((a, x) => a + x.loss, 0);
+      add("📉", `${losers.length} holding${losers.length > 1 ? "s are" : " is"} down more than 20%`, `${losers.slice(0, 3).map(x => `<b>${esc(x.n)}</b> −${inr(x.loss)} (${((1 - x.v / x.inv) * 100).toFixed(0)}%)`).join(" · ")}${losers.length > 3 ? ` · +${losers.length - 3} more` : ""}. Total unrealised loss ${inr(L)}. For each, ask: would I buy it today at this price? If not, selling before <b>31 March</b> lets the loss offset capital gains you've booked this financial year.`); }
+    const gainers = [...stk, ...mfs].filter(x => x.inv > 0 && x.v > x.inv).reduce((a, x) => a + x.v - x.inv, 0);
+    if (gainers > 50000) add("🧾", "Unrealised gains to plan around", `≈ <b>${inr(gainers)}</b> of gains on holdings with an invested amount. Long-term (held over 1 year) equity gains up to ₹1.25 lakh a financial year are tax-free; booking and reinvesting gains up to that limit before 31 March resets your cost at no tax (check holding dates first).`);
+    // 6 · asset mix
+    if (total > 0 && eqT > 0 && safe > 0) add("⚖️", "Where your money is", `Safe (bank, FD${debtMF ? ", debt funds" : ""}): <b>${(safe / total * 100).toFixed(0)}%</b> ${inr(safe)} · Equity (shares, equity funds): <b>${(eqT / total * 100).toFixed(0)}%</b> ${inr(eqT)}.${LN && LN.bal ? ` Home loan outstanding ≈ ${inr(LN.bal)} (your ${LN.myPct}% ≈ ${inr(LN.bal * LN.myPct / 100)}).` : ""}`);
+    // 7 · loan after the rate hike / EMI start
+    if (LN && LN.emiStart && tk < LN.emiStart && LN.emi) { const mineEmi = LN.emi * LN.myPct / 100, mths = Math.round((new Date(LN.emiStart) - new Date(tk)) / 2.63e9);
+      add("🏠", "Get ready for EMIs", `EMIs of ${inr(LN.emi)} start <b>${mDate(LN.emiStart)}</b> (≈ ${mths} months); your ${LN.myPct}% is <b>${inr(mineEmi)}/month</b>${preEmiMine ? `, up from ≈ ${inr(preEmiMine)} pre-EMI interest now` : ""}. Saving the difference (${inr(Math.max(0, mineEmi - preEmiMine))}/month) from now is a dry run — and the pile becomes a prepayment.`); }
+    // 8 · spending
+    if (spMonth && dayOfMonth >= 5) { const byWhat = {}; mon.forEach(x => { const k = (x.name || "Other").trim().toLowerCase(); byWhat[k] = (byWhat[k] || 0) + (+x.amount || 0); });
+      const top = Object.entries(byWhat).sort((a, b) => b[1] - a[1])[0];
+      add("🧾", `On track to spend ${inr(spPace)} this month`, `${inr(spMonth)} in ${dayOfMonth} days${top && mon.length >= 3 ? `; biggest item <b>${esc(top[0])}</b> ${inr(top[1])} (${(top[1] / spMonth * 100).toFixed(0)}%)` : ""}.`); }
+    // 9 · SIPs not marked this month
+    const pend = (M.sips || []).filter(x => !((x.mon || {})[mk]) && +x.day && dayOfMonth > +x.day);
+    if (pend.length) add("🔁", `${pend.length} SIP${pend.length > 1 ? "s" : ""} not marked for this month`, `${pend.map(x => esc(x.name)).join(", ")} — check they were debited, then mark Paid (or Pause) in SIPs so your bank balance stays right.`);
+    el.innerHTML = `<h2><span>📊 Your money check-up</span></h2>${out.length ? `<ul>${out.join("")}</ul>` : `<div class="mempty">Add your bank balances, FDs (with rate and maturity), shares and funds (with invested ₹) and your EMIs above, and this will work out specific advice from your numbers.</div>`}
+      <div class="mempty" style="padding-top:8px">Worked out only from the numbers on this page and your Loan tab. Not from a licensed financial adviser — check big moves (selling, prepaying) against your own plans and tax position.</div>`; }
   // ---------- refresh prices on demand ----------
   document.addEventListener("click", async e => { const b = e.target.closest("[data-mrefresh]"); if (!b || b.disabled) return;
     b.disabled = true; b.textContent = "⟳ Refreshing…";
