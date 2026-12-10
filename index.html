@@ -375,6 +375,7 @@
   .msum .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)} .msum .v{font-size:22px;font-weight:800;margin-top:4px} .msum .s{font-size:12px;color:var(--muted);margin-top:2px}
   .mgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px} @media(min-width:900px){.mgrid{grid-template-columns:1fr 1fr}}
   .mform{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .mhtot{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;background:rgba(16,185,129,.14);color:var(--mint,#10b981);font:700 12.5px/1.5 Sora,sans-serif;letter-spacing:0;text-transform:none;vertical-align:middle;white-space:nowrap}
   .efgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;width:100%}
   @media(max-width:560px){.efgrid{grid-template-columns:1fr}}
   .efgrid .efill{grid-column:1/-1;justify-self:start}
@@ -1471,7 +1472,7 @@ body.mro .sipbar{display:none}
       const tot = sec.key === "spends" ? spMonth : (M[sec.key] || []).reduce((a, x) => a + itemValue(sec.key, x), 0);
       const myEmi = sec.key === "emis" ? (M.emis || []).reduce((a, x) => a + myPart(x), 0) : 0;
       const up = sec.key === "stocks" || sec.key === "mfs" ? `<span class="btn-s mup">⬆ Upload file<input type="file" accept=".csv,.xlsx,.xls" data-mup="${sec.key}" aria-label="Upload portfolio file"></span>` : "";
-      const cnt = allCount ? ` <span class="mcount">${allCount}</span>` : "";
+      const cnt = (allCount ? ` <span class="mcount">${allCount}</span>` : "") + (allCount && tot ? ` <span class="mhtot">${inr(tot)}${sec.key === "spends" ? " this month" : sec.key === "sips" || sec.key === "emis" ? "/mo" : ""}</span>` : "");
       const rf = sec.key === "stocks" || sec.key === "mfs" ? `<button class="btn-s" data-mrefresh="${sec.key}" title="Get the latest prices now">⟳ Refresh</button>` : "";
       const clr = allCount ? `<button class="btn-s mclr" data-mclear="${sec.key}" title="Remove every entry in this section">🗑 Clear all</button>` : "";
       return `<div class="card"><h2><span>${sec.title}${cnt}</span><span class="mh">${rf}${clr}${up}</span></h2>
