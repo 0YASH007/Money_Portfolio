@@ -868,7 +868,7 @@ body.mro .sipbar{display:none}
   <div class="row"><div><label for="buyDad">From Dad (₹)</label><input id="buyDad" inputmode="decimal"></div><div><label for="buyDadOwes">Dad still owes you after (₹)</label><input id="buyDadOwes" inputmode="decimal"></div></div>
   <div id="buySplit" style="font-size:12.5px;color:var(--muted);margin:-4px 0 10px"></div>
   <div style="font-size:12px;color:var(--muted)">This will:</div>
-  <ul><li>✅ Mark as purchased · hide iPhone tab</li><li>🏦 Take only the bank amount · no spend added</li></ul>
+  <ul><li>✅ Mark as purchased · hide iPhone tab</li><li>🧾 Add only the bank amount to spends</li></ul>
   <div class="row bactions"><button class="ghost" id="buyCancel">Cancel</button><button class="save" id="buyGo">Yes, I bought it 🎉</button></div>
 </div></div>
 
@@ -999,9 +999,11 @@ body.mro .sipbar{display:none}
     if (take > 0 && !bankId) { toast("🏦", "Pick the bank the last amount comes from."); $("buyBank").focus(); return; }
     closeBuy(); $("buyGo").disabled = true;
     const finish = () => {
-      if (bankId && take > 0) { bankMove(bankId, -take); moneySave(); }
-      BOUGHT = { date, price, take: bankId && take > 0 ? { id: bankId, amt: take } : null, dad, dadOwes, cash: price - (bankId ? take : 0) - dad, hidden: true }; boughtSave(); showView("money"); $("buyGo").disabled = false; };
-    if (calm()) { finish(); requestAnimationFrame(() => flyToBank(bankId, take, price)); return; }
+      let spendId = null;
+      if (bankId && take > 0) { const sp = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: "out", date, amount: take, name: "📱 iPhone 18 Pro Max (bank part)", bankId, updated: todayKey() };
+        (MONEY.spends = MONEY.spends || []).push(sp); bankMove(bankId, -take); moneySave(); spendId = sp.id; }
+      BOUGHT = { date, price, spendId, take: bankId && take > 0 ? { id: bankId, amt: take } : null, dad, dadOwes, cash: price - (bankId ? take : 0) - dad, hidden: true }; boughtSave(); showView("money"); $("buyGo").disabled = false; };
+    if (calm()) { finish(); requestAnimationFrame(() => flyToBank(BOUGHT && BOUGHT.spendId, take, price, bankId)); return; }
     fanfare(); try { navigator.vibrate && navigator.vibrate([20, 80, 20]); } catch(e){}
     const st = document.createElement("div"); st.className = "ustage"; st.setAttribute("aria-hidden", "true");
     st.innerHTML = `<div class="urays"></div><div class="ubox"><div class="ub-base"></div>
@@ -1016,9 +1018,9 @@ body.mro .sipbar{display:none}
     at(3300, () => { add("s4"); chime(1000); });                                             // screen boots: glowing mark
     at(4500, () => add("s5"));                                                               // bright light floods the page white
     at(5500, () => { finish(); add("s6"); });                                                // behind the white: save + open Money, then fade
-    at(6400, () => { st.remove(); requestAnimationFrame(() => flyToBank(bankId, take, price)); }); }
-  function flyToBank(id, take, price){
-    const amt = id && take > 0 ? document.querySelector(`[data-medit="banks:${id}:amount"]`) : null, row = amt && amt.closest(".mrow");
+    at(6400, () => { st.remove(); requestAnimationFrame(() => flyToBank(BOUGHT && BOUGHT.spendId, take, price, bankId)); }); }
+  function flyToBank(spId, take, price, id){
+    const amt = spId && take > 0 ? document.querySelector(`[data-medit="spends:${spId}:amount"]`) : null, row = amt && amt.closest(".mrow");
     const done = () => { toast("🎉", `Congratulations on the iPhone 18 Pro Max!${amt ? ` <b>${inr(take)}</b> taken from ${esc(acctLabel(acctOf(id)))}; the rest was your saved cash${BOUGHT && BOUGHT.dad ? ` and ${inr(BOUGHT.dad)} from Dad (he still owes you ${inr(BOUGHT.dadOwes || 0)})` : ""}.` : ""}`); };
     if (!amt) { done(); return; }
     amt.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" });
@@ -1038,7 +1040,7 @@ body.mro .sipbar{display:none}
   function undoBuy(){ if (!BOUGHT) return;
     if (BOUGHT.spendId) { const x = (MONEY.spends || []).find(y => y.id === BOUGHT.spendId);
       if (x) { if (x.bankId) bankMove(x.bankId, -spSign(x) * (+x.amount || 0)); MONEY.spends = MONEY.spends.filter(y => y.id !== x.id); moneySave(); } }
-    if (BOUGHT.take && BOUGHT.take.amt) { bankMove(BOUGHT.take.id, +BOUGHT.take.amt); moneySave(); }
+    else if (BOUGHT.take && BOUGHT.take.amt) { bankMove(BOUGHT.take.id, +BOUGHT.take.amt); moneySave(); }
     BOUGHT = null; boughtSave(); toast("↩", "Purchase undone — the bank money is back and so is the iPhone tab."); }
   document.addEventListener("click", e => {
     if (e.target.closest("#boughtBtn")) openBuy();
