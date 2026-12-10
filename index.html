@@ -487,6 +487,16 @@
   .ucap{position:absolute;bottom:9vh;left:0;right:0;z-index:4;text-align:center;font:800 clamp(18px,5vw,26px) Unbounded,Sora,sans-serif;color:#eaf6ff;opacity:0;transform:translateY(14px);transition:opacity .6s,transform .6s}
   .ucap small{display:block;margin-top:6px;font:600 13px Sora,sans-serif;color:var(--muted)}
   .ustage.s3 .ucap{opacity:1;transform:none}.ustage.s5 .ucap{opacity:0}
+  /* unboxing with real phone pictures: box photo as the lid, the phone rises showing its back, flips to a screen that lights up */
+  .ustage .ubox{width:min(60vw,290px);aspect-ratio:1086/1448}
+  .ustage .ub-lid{inset:0;padding:0;background:none;box-shadow:0 30px 70px rgba(0,0,0,.6);overflow:hidden;border-radius:10px}
+  .ustage .ub-lid img{width:100%;height:100%;object-fit:cover;display:block}
+  .ustage .uphone{width:76%;aspect-ratio:441/902;padding:0;background:none;border-radius:15%/7.3%;box-shadow:none;perspective:1100px;top:48%}
+  .uflip{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform 1.1s cubic-bezier(.3,1.3,.4,1)}
+  .uf{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden;filter:drop-shadow(0 30px 40px rgba(0,0,0,.55))}
+  .uf.front{transform:rotateY(180deg);filter:brightness(.08) drop-shadow(0 30px 40px rgba(0,0,0,.55));transition:filter 1.2s .35s}
+  .ustage.s4 .uflip{transform:rotateY(180deg)}
+  .ustage.s4 .uf.front{filter:brightness(1.12) saturate(1.15) drop-shadow(0 0 26px rgba(143,208,255,.95)) drop-shadow(0 0 70px rgba(120,190,255,.7))}
   #buyOv{align-items:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px}
   .buymodal{text-align:left;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;padding:18px 18px 0;margin:auto}
   .buymodal .emo{font-size:40px}.buymodal h3{margin:6px 0 2px;font-size:20px}.buymodal>p{margin:0 0 12px}
@@ -980,7 +990,7 @@ body.mro .sipbar{display:none}
       ${BOUGHT.cash != null ? `<div>💵 Saved cash ${inr(BOUGHT.cash)}${BOUGHT.take && BOUGHT.take.amt ? ` · 🏦 ${inr(BOUGHT.take.amt)} from ${esc(acctLabel(acctOf(BOUGHT.take.id)) || "the bank")}` : ""}${BOUGHT.dad ? ` · 👨 ${inr(BOUGHT.dad)} from Dad` : ""}</div>${BOUGHT.dadOwes ? `<div>👨 Dad still owes you <b>${inr(BOUGHT.dadOwes)}</b></div>` : ""}` : BOUGHT.take && BOUGHT.take.amt ? `<div>🏦 ${inr(BOUGHT.take.amt)} taken from ${esc(acctLabel(acctOf(BOUGHT.take.id)) || "the bank")}; the rest was paid from saved cash</div>` : BOUGHT.spendId ? `<div>🧾 Logged in Money › Daily spends</div>` : ""}
       ${acDays >= 0 ? `<div>🛡️ AppleCare+ can be added until <b>${ac.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</b> (${acDays} day${acDays === 1 ? "" : "s"} left) — Settings › General › About › Add AppleCare+ Coverage</div>` : ""}
       ${ro ? "" : `${BOUGHT.hidden ? `<button class="btn-s" id="boughtShow">📱 Show iPhone tab again</button> ` : ""}<button class="btn-s" id="boughtUndo">↺ Undo purchase</button>`}</div>`; }
-  function openBuy(){ $("buyPrice").value = BUY_DEFAULT.price || target(); $("buyDate").value = BUY_DEFAULT.date || todayKey();
+  function openBuy(){ ["unbox_box.webp", "unbox_back.webp", "unbox_front.webp"].forEach(u => { const i = new Image(); i.src = u; }); $("buyPrice").value = BUY_DEFAULT.price || target(); $("buyDate").value = BUY_DEFAULT.date || todayKey();
     { const rbl = (MONEY.banks || []).find(b => /rbl/i.test(b.name || "")); $("buyBank").innerHTML = bankOpts(rbl ? rbl.id : "", false); } $("buyTake").value = BUY_DEFAULT.take; $("buyDad").value = BUY_DEFAULT.dad; $("buyDadOwes").value = BUY_DEFAULT.dadOwes; buySplit(); $("buyOv").classList.add("show"); setTimeout(() => $("buyGo").focus(), 50); }
   const num = id => +String($(id).value).replace(/[,₹\s]/g, "") || 0;
   function buySplit(){ const P = num("buyPrice"), T = num("buyTake"), D = num("buyDad"), C = P - T - D;
@@ -1007,8 +1017,8 @@ body.mro .sipbar{display:none}
     fanfare(); try { navigator.vibrate && navigator.vibrate([20, 80, 20]); } catch(e){}
     const st = document.createElement("div"); st.className = "ustage"; st.setAttribute("aria-hidden", "true");
     st.innerHTML = `<div class="urays"></div><div class="ubox"><div class="ub-base"></div>
-      <div class="uphone"><div class="scr"><i class="isl"></i><div class="boot"></div><div class="mark">💎</div></div></div>
-      <div class="ub-lid"><div class="art"></div><div class="lt">Glacier Blue · 256 GB</div></div></div>
+      <div class="uphone"><div class="uflip"><img class="uf back" src="unbox_back.webp" alt=""><img class="uf front" src="unbox_front.webp" alt=""></div></div>
+      <div class="ub-lid"><img src="unbox_box.webp" alt=""></div></div>
       <div class="ucap">It's yours 🎉<small>iPhone 18 Pro Max · ${inr(price)}</small></div><div class="ulight"></div>`;
     document.body.appendChild(st);
     const at = (ms, f) => setTimeout(f, ms), add = c => st.classList.add(c);
