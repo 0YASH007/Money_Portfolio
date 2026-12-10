@@ -717,6 +717,7 @@ body.mro .sipbar{display:none}
   </div>
   </div>
   <div class="view" id="v-ring" hidden>
+    <div class="bought" id="ringUndoBox"></div>
     <section class="rhero">
       <div class="eyebrow">Wedding rings</div>
       <h1>Yash &amp; Saloni</h1>
@@ -903,6 +904,8 @@ body.mro .sipbar{display:none}
     const vi = $("v-iphone"); if (boughtHidden() && vi && !vi.hidden && location.hash !== "#bought" && VIEWS_READY) showView("money"); }
   function renderBought(){ const el = $("boughtBox"); if (!el) return; const ro = document.body.classList.contains("ro") || document.body.classList.contains("mro");
     $("ipEyebrow").textContent = BOUGHT ? "Purchased 🎉" : "Next upgrade"; applyBoughtTab();
+    { const rb = $("ringUndoBox"); if (rb) rb.innerHTML = BOUGHT && !ro ? `<div class="bdone">📱 <b>iPhone marked purchased</b> on ${new Date(BOUGHT.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}${+BOUGHT.price ? ` for <b>${inr(+BOUGHT.price)}</b>` : ""}
+      <div>Tapped it by mistake? Undo removes the spend and brings the iPhone tab back.</div><button class="btn-s" data-bundo>↺ Undo iPhone purchase</button></div>` : ""; }
     if (!BOUGHT) { el.innerHTML = ro ? "" : `<button class="ibuy" id="boughtBtn" aria-label="I bought my iPhone — mark it as purchased"><span class="isl"><span>Bought it? 🛍️</span></span><span class="shine"></span>
       <span class="ic">🛍️</span><span class="t1">I bought it</span><span class="t2">Tap to finish</span><span class="bar"></span></button><div class="ibhint">Tap the phone once you've bought it</div>`; return; }
     const d = new Date(BOUGHT.date + "T00:00:00"), ac = new Date(d); ac.setDate(ac.getDate() + 60);
@@ -937,9 +940,9 @@ body.mro .sipbar{display:none}
     if (e.target.closest("#buyCancel") || e.target === $("buyOv")) closeBuy();
     if (e.target.closest("#buyGo")) confirmBuy();
     if (e.target.closest("#boughtShow")) { BOUGHT.hidden = false; boughtSave(); showView("iphone"); }
-    if (e.target.closest("#boughtUndo")) { const u = e.target.closest("#boughtUndo");
-      if (u.dataset.armed !== "1") { u.dataset.armed = "1"; u.textContent = "Tap again to undo"; setTimeout(() => { u.dataset.armed = ""; u.textContent = "↺ Undo purchase"; }, 3000); return; }
-      undoBuy(); } });
+    if (e.target.closest("#boughtUndo,[data-bundo]")) { const u = e.target.closest("#boughtUndo,[data-bundo]"), lbl = u.textContent;
+      if (u.dataset.armed !== "1") { u.dataset.armed = "1"; u.textContent = "Tap again to undo"; setTimeout(() => { u.dataset.armed = ""; u.textContent = lbl; }, 3000); return; }
+      undoBuy(); if (u.matches("[data-bundo]")) setTimeout(() => showView("iphone"), 400); } });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && $("buyOv").classList.contains("show")) closeBuy(); });
   function render(){ renderBought();
     const T = target(), S = Math.max(0, saved()), L = Math.max(0, T - S);
