@@ -1767,10 +1767,11 @@ body.mro .sipbar{display:none}
     dl.innerHTML = out.map(([v, l]) => `<option value="${esc(v)}"${l ? ` label="${esc(l)}"` : ""}></option>`).join(""); }
   document.addEventListener("input", e => { const t = e.target; if (t.dataset && t.dataset.mk) suggest(t); });
   document.addEventListener("focusin", e => { const t = e.target; if (t.dataset && t.dataset.mk) { if (t.dataset.mk !== "bank") loadPrices(); suggest(t); } });
-  const LISTED = ["banks", "stocks", "mfs"];
+  const LISTED = ["banks", "stocks", "mfs", "spends"];
   let MUI = {}; try { MUI = JSON.parse(localStorage.getItem(LS + "_mui") || "{}"); } catch(e){}
   const SORTS = { banks: [["vd", "Balance: high → low"], ["va", "Balance: low → high"], ["az", "Name A → Z"]],
     stocks: [["vd", "Value: high → low"], ["va", "Value: low → high"], ["gd", "Gain %: best first"], ["ga", "Gain %: worst first"], ["td", "Today: best first"], ["ta", "Today: worst first"], ["az", "Name A → Z"]],
+    spends: [["dd", "Latest first"], ["do", "Oldest first"], ["ad", "Amount: high → low"], ["aa", "Amount: low → high"]],
     mfs: [["vd", "Value: high → low"], ["va", "Value: low → high"], ["gd", "Gain %: best first"], ["ga", "Gain %: worst first"], ["td", "Day: best first"], ["ta", "Day: worst first"], ["az", "Name A → Z"]] };
   const MONEY_BLANK = () => Object.fromEntries(MONEY_SECTIONS.map(x => [x.key, []]));
   let MONEY = MONEY_BLANK();
@@ -1816,9 +1817,11 @@ body.mro .sipbar{display:none}
         const val = x => itemValue(k, x), gp = x => +x.invested ? (val(x) - +x.invested) / +x.invested : -1e9,
           day = x => k === "stocks" ? (stDay(x.sym, x.qty) ?? -1e12) : k === "mfs" ? (mfDay(x.code, x.units) ?? -1e12) : 0;
         const cmp = { vd: (a, b) => val(b) - val(a), va: (a, b) => val(a) - val(b), gd: (a, b) => gp(b) - gp(a), ga: (a, b) => gp(a) - gp(b),
-          td: (a, b) => day(b) - day(a), ta: (a, b) => day(a) - day(b), az: (a, b) => String(a.name).localeCompare(String(b.name)) }[st.sort || "vd"];
+          td: (a, b) => day(b) - day(a), ta: (a, b) => day(a) - day(b), az: (a, b) => String(a.name).localeCompare(String(b.name)),
+          dd: (a, b) => (b.date || "").localeCompare(a.date || "") || b.id.localeCompare(a.id), do: (a, b) => (a.date || "").localeCompare(b.date || "") || a.id.localeCompare(b.id),
+          ad: (a, b) => (+b.amount || 0) - (+a.amount || 0), aa: (a, b) => (+a.amount || 0) - (+b.amount || 0) }[st.sort || (k === "spends" ? "dd" : "vd")];
         if (cmp) rows.sort(cmp); }
-      if (sec.key === "spends") rows.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id.localeCompare(a.id)), rows = rows.slice(0, 40);
+      if (sec.key === "spends") rows = rows.slice(0, 40);
       const inputs = sec.key === "emis" ? emiForm() : sec.key === "cards" ? cardForm() : sec.fields.map(([f, ph, t]) => t === "kind" ? `<select data-mf="${f}" class="mbsel" title="${ph}" style="flex:0 1 130px">${kindOpts("out")}</select>` : t === "acct" ? `<select data-mf="${f}" class="mbsel" title="${ph}">${bankOpts(sec.key === "sips" ? hdfcId() : "", sec.key === "spends")}</select>` : (t === "d" ? `<label class="mlab"><span>${ph}</span>` : "") + `<input data-mf="${f}" placeholder="${ph}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? `type="date" value="${sec.key === "spends" ? tk : ""}"` : ""} ${["bank", "sym", "mf"].includes(t) ? `data-mk="${t}" list="dl_${t}" autocomplete="off"` : ""} maxlength="${t === "mf" ? 100 : 40}" title="${ph}">` + (t === "d" ? "</label>" : "")).join("");
       const line = x => {
         if (sec.key === "stocks" || sec.key === "mfs") { const v = itemValue(sec.key, x), g = v - (+x.invested || 0);
@@ -1879,8 +1882,8 @@ body.mro .sipbar{display:none}
           return `<div class="siptop"><div><b>${monName(k)}</b> · ✅ ${pd.length} paid${pd.length ? " (" + inr(pd.reduce((a, x) => a + (+x.mon[k].a || 0), 0)) + ")" : ""} · ⏸ ${pz.length} paused · ⏳ ${pend} to go</div>${pend ? `<div class="sipbar"><button class="btn-s sipb ok" data-msipall="paid">✅ Mark all paid</button><button class="btn-s sipb" data-msipall="paused">⏸ Pause all</button></div>` : ""}</div>`; })() : ""}
         <div class="mform" data-msec="${sec.key}">${inputs}<button class="btn-s" data-madd="${sec.key}">+ Add</button></div>
         ${sec.key === "fds" ? `<div class="mhint">Start date = the day you opened the FD · Maturity date = the day it ends and pays out (both are on your FD receipt).</div>` : ""}
-        ${LISTED.includes(sec.key) && allCount > 1 ? `<div class="mtools"><input data-msearch="${sec.key}" placeholder="🔎 Search ${sec.key === "banks" ? "banks" : sec.key === "stocks" ? "shares" : "funds"}…" value="${esc((MUI[sec.key] || {}).q || "")}">
-          <select data-msort="${sec.key}">${SORTS[sec.key].map(([v, l]) => `<option value="${v}"${((MUI[sec.key] || {}).sort || "vd") === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+        ${LISTED.includes(sec.key) && allCount > 1 ? `<div class="mtools"><input data-msearch="${sec.key}" placeholder="🔎 Search ${sec.key === "banks" ? "banks" : sec.key === "stocks" ? "shares" : sec.key === "spends" ? "spends" : "funds"}…" value="${esc((MUI[sec.key] || {}).q || "")}">
+          <select data-msort="${sec.key}">${SORTS[sec.key].map(([v, l]) => `<option value="${v}"${((MUI[sec.key] || {}).sort || (sec.key === "spends" ? "dd" : "vd")) === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>
           ${rows.length < allCount ? `<div class="mempty" style="padding:2px 2px 6px">Showing ${rows.length} of ${allCount}</div>` : ""}` : ""}
         <div class="mlist mlist-${sec.key}${MSHOWALL.has(sec.key) ? " all" : ""}">${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-medrow="${sec.key}:${x.id}" title="Edit">✎</button><button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
           : `<div class="mempty">${allCount ? "No match." : "Nothing added yet."}</div>`}</div>
