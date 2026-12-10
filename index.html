@@ -1631,9 +1631,11 @@ body.mro .sipbar{display:none}
     const done = () => { bar.remove(); MADD = null; try { history.replaceState(null, "", "#money"); } catch(e){} };
     $("maddNo").onclick = done;
     $("maddGo").onclick = () => { if (CLOUD.user && !CLOUD.moneyReady) { toast("⏳", "Still loading your Money data — try again in a few seconds."); return; }
-      const have = new Set((MONEY.cards || []).map(c => String(c.name).toLowerCase())); let n = 0;
-      MADD.cards.forEach(c => { if (have.has(String(c.name).toLowerCase())) return; (MONEY.cards = MONEY.cards || []).push(Object.assign({ id: "card_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), amount: 0, updated: todayKey() }, c)); n++; });
-      const tot = MADD.cards.length; moneySave(); done(); toast("💳", `Added <b>${n}</b> card${n === 1 ? "" : "s"}${n < tot ? ` · ${tot - n} already there` : ""}. Tap ✎ on each to add statement & due day.`); }; }
+      const have = new Set((MONEY.cards || []).map(c => String(c.name).toLowerCase())); let n = 0, up = 0;
+      MADD.cards.forEach(c => { if (have.has(String(c.name).toLowerCase())) {   // existing card: only fill in "Best for" / "Reward" (never change limits or amounts)
+          const x = MONEY.cards.find(y => String(y.name).toLowerCase() === String(c.name).toLowerCase()); let ch = false;
+          ["best", "reward"].forEach(f => { if (c[f] && x[f] !== c[f] && (!x[f] || /^Limit shared/.test(x[f]) || MADD.overwriteTips)) { x[f] = c[f]; ch = true; } }); if (ch) up++; return; } (MONEY.cards = MONEY.cards || []).push(Object.assign({ id: "card_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), amount: 0, updated: todayKey() }, c)); n++; });
+      const tot = MADD.cards.length; moneySave(); done(); toast("💳", `Added <b>${n}</b> card${n === 1 ? "" : "s"}${up ? ` · updated “Best for” on ${up}` : ""}${n + up < tot ? ` · ${tot - n - up} unchanged` : ""}. Tap ✎ on each to add statement & due day.`); }; }
 
 
   // ---------- cloud sync (Firebase: Google sign-in + Firestore) ----------
