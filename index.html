@@ -9,7 +9,7 @@
 <link rel="icon" id="favicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💎</text></svg>">
 <title>iPhone 18 Pro Max Fund</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
-<meta name="build" content="2026-12-10-ag">
+<meta name="build" content="2026-12-10-ah">
 <script>
 /* self-update: if the server has a newer build than this cached copy, reload once */
 (function(){ try { var mine = document.querySelector('meta[name="build"]').content;
@@ -539,7 +539,7 @@
   .mjump button{flex:0 0 auto;border:0;cursor:pointer;padding:8px 14px;border-radius:999px;background:transparent;color:var(--text);font:700 13px Sora,sans-serif;white-space:nowrap;transition:background .2s,transform .15s}
   .mjump button:hover{background:rgba(255,255,255,.08)}.mjump button:active{transform:scale(.94)}
   .mjump button.on{background:linear-gradient(135deg,#e8f6ff,#9fd8ff);color:#06213a}
-  [id^="msec-"]{scroll-margin-top:70px}
+  [id^="msec-"],[id^="ring-"],#rgCmp,#rgNote{scroll-margin-top:70px}
   .mflash{animation:mFlash 1.4s ease-out}
   @keyframes mFlash{0%{box-shadow:0 0 0 2px rgba(143,208,255,.9),0 0 30px rgba(143,208,255,.5)}100%{box-shadow:0 0 0 0 transparent}}
   #buyOv{align-items:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px}
@@ -836,7 +836,8 @@ body.mro .sipbar{display:none}
   </div>
   <div class="view" id="v-ring" hidden>
     <div class="bought" id="ringUndoBox"></div>
-    <section class="rhero">
+    <div class="mjslot"></div><nav class="mjump" aria-label="Jump to section"><button data-jt="ring-total">💍 Total</button><button data-jt="ring-rates">💰 Rates</button><button data-jt="ring-sum">👫 Yash &amp; Saloni</button><button data-jt="rgCmp">⚖️ Compare</button><button data-jt="ring-table">🧾 Breakdown</button><button data-jt="rgNote">📝 Notes</button></nav>
+    <section class="rhero" id="ring-total">
       <div class="eyebrow">Wedding rings</div>
       <h1>Yash &amp; Saloni</h1>
       <div class="rh-total num" id="rhT">₹—</div>
@@ -844,14 +845,14 @@ body.mro .sipbar{display:none}
     </section>
     <div class="card ringcalc">
       <h2>💍 Rings <span style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn-s" href="https://allindiabullion.com/gold-rate/18-carat" target="_blank" rel="noopener" style="text-decoration:none">All India Bullion 18K ↗</a><button class="btn-s" id="rgUseToday">Use today's 18K rate</button></span></h2>
-      <div class="rg-rates">
+      <div class="rg-rates" id="ring-rates">
         <label><span>18K gold / g</span><b>₹</b><input id="rgGold" inputmode="decimal"></label>
         <label><span>Diamond / ct</span><b>₹</b><input id="rgDia" inputmode="decimal"></label>
         <label><span>Labour / g</span><b>₹</b><input id="rgLab" inputmode="decimal"></label>
       </div>
-      <div class="rg-sum"><div><span>Yash</span><b id="rsY">—</b></div><div><span>Saloni</span><b id="rsS">—</b></div><div class="t"><span>Total</span><b id="rsT">—</b></div></div>
+      <div class="rg-sum" id="ring-sum"><div><span>Yash</span><b id="rsY">—</b></div><div><span>Saloni</span><b id="rsS">—</b></div><div class="t"><span>Total</span><b id="rsT">—</b></div></div>
       <div class="rg-cmp" id="rgCmp"></div>
-      <div class="rg-wrap">
+      <div class="rg-wrap" id="ring-table">
         <table class="rg">
           <thead><tr><th></th><th colspan="2">Yash</th><th colspan="2">Saloni</th><th>Total</th></tr>
                  <tr class="sub"><th></th><th>Qty</th><th>Value</th><th>Qty</th><th>Value</th><th></th></tr></thead>
@@ -867,6 +868,7 @@ body.mro .sipbar{display:none}
       </div>
       <div class="rg-note" id="rgNote"></div>
     </div>
+    <div class="mjpad"></div>
   </div>
   <div class="view" id="v-money" hidden>
     <div class="mhead"><button class="btn-s" id="mAccBtn" hidden>🔐 Access</button></div>
@@ -893,14 +895,15 @@ body.mro .sipbar{display:none}
     <datalist id="dl_bank"></datalist><datalist id="dl_sym"></datalist><datalist id="dl_mf"></datalist>
     <div class="msum" id="mSum"></div>
     <div class="mnote" id="mNote"></div>
-    <div id="mJumpSlot"></div><nav class="mjump" id="mJump" aria-label="Jump to section"><button data-mjump="banks">🏦 Banks</button><button data-mjump="fds">📜 FDs</button><button data-mjump="stocks">📈 Shares</button><button data-mjump="mfs">🧺 Mutual funds</button><button data-mjump="sips">🔁 SIPs</button><button data-mjump="emis">🏷️ EMIs</button><button data-mjump="cards">💳 Cards</button><button data-mjump="spends">🧾 Spends</button></nav>
+    <div class="mjslot"></div><nav class="mjump" aria-label="Jump to section"><button data-jt="msec-banks">🏦 Banks</button><button data-jt="msec-fds">📜 FDs</button><button data-jt="msec-stocks">📈 Shares</button><button data-jt="msec-mfs">🧺 Mutual funds</button><button data-jt="msec-sips">🔁 SIPs</button><button data-jt="msec-emis">🏷️ EMIs</button><button data-jt="msec-cards">💳 Cards</button><button data-jt="msec-spends">🧾 Spends</button></nav>
     <div class="mgrid" id="mGrid"></div>
     <div class="card mtips" id="mTips"></div>
-    <div id="mJumpPad"></div>
+    <div class="mjpad"></div>
   </div>
   <div class="view" id="v-loan" hidden>
+    <div class="mjslot"></div><nav class="mjump" id="loanJump" aria-label="Jump to section" hidden></nav>
     <div class="loanwrap"><iframe id="loanFrame" title="Home loan tracker" loading="lazy"></iframe></div>
-    <div class="loanopen"><a href="/Loan/" target="_blank" rel="noopener">Open the loan tracker in its own page ↗</a></div>
+    <div class="mjpad"></div><div class="loanopen"><a href="/Loan/" target="_blank" rel="noopener">Open the loan tracker in its own page ↗</a></div>
   </div>
   <footer>Target: a fixed ₹1,32,000 for the iPhone 18 Pro Max (256 GB, Glacier Blue).</footer>
 </div>
@@ -1122,16 +1125,24 @@ body.mro .sipbar{display:none}
       if (u.dataset.armed !== "1") { u.dataset.armed = "1"; u.textContent = "Tap again to undo"; setTimeout(() => { u.dataset.armed = ""; u.textContent = lbl; }, 3000); return; }
       undoBuy(); if (u.matches("[data-bundo]")) setTimeout(() => showView("iphone"), 400); } });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && $("buyOv").classList.contains("show")) closeBuy(); });
-  document.addEventListener("click", e => { const b = e.target.closest("[data-mjump]"); if (!b) return; const c = $("msec-" + b.dataset.mjump); if (!c) return;
-    document.querySelectorAll("[data-mjump]").forEach(x => x.classList.toggle("on", x === b)); try { b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } catch(_){}
-    // the last sections sit at the very bottom: add just enough space below so they can reach the top
-    const pad = $("mJumpPad"); pad.style.height = "0px"; const top = c.getBoundingClientRect().top + scrollY - 70, room = document.documentElement.scrollHeight - top;
-    pad.style.height = Math.max(0, innerHeight - room + 10) + "px";
-    scrollTo({ top, behavior: calm() ? "auto" : "smooth" }); c.classList.remove("mflash"); void c.offsetWidth; c.classList.add("mflash"); });
-  // keep the jump tabs on screen while scrolling the Money tab
-  addEventListener("scroll", () => { const j = $("mJump"), slot = $("mJumpSlot"); if (!j || $("v-money").hidden) { j && j.classList.remove("float"); return; }
-    const fl = slot.getBoundingClientRect().top < 8; if (fl !== j.classList.contains("float")) { slot.style.height = fl ? j.offsetHeight + 24 + "px" : "0px"; j.classList.toggle("float", fl); }
-    if (!fl) document.querySelectorAll("[data-mjump]").forEach(x => x.classList.remove("on")); }, { passive: true });
+  // quick-jump tabs (Money, Ring, Loan): tap to scroll to a section; the row floats at the top while scrolling
+  function jumpTo(b, el, frame){ const nav = b.closest(".mjump"), view = b.closest(".view"); if (!el) return;
+    nav.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); try { b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } catch(_){}
+    const pad = view.querySelector(".mjpad"); if (pad) pad.style.height = "0px";
+    const r = el.getBoundingClientRect(), off = frame ? frame.getBoundingClientRect().top : 0, top = r.top + off + scrollY - 70;
+    if (pad) { const room = document.documentElement.scrollHeight - top; pad.style.height = Math.max(0, innerHeight - room + 10) + "px"; }
+    scrollTo({ top, behavior: calm() ? "auto" : "smooth" });
+    el.classList.remove("mflash"); void el.offsetWidth; el.classList.add("mflash"); }
+  document.addEventListener("click", e => { const b = e.target.closest(".mjump [data-jt]"); if (!b) return;
+    if (b.closest("#loanJump")) { const f = $("loanFrame"); try { jumpTo(b, f.contentDocument.getElementById(b.dataset.jt), f); } catch(_){} return; }
+    let el = document.getElementById(b.dataset.jt); if (el && !el.offsetHeight) el = el.parentElement;   // an empty part (e.g. nothing to compare yet): go to its card
+    jumpTo(b, el); });
+  addEventListener("scroll", () => { document.querySelectorAll(".view .mjump").forEach(j => { const slot = j.previousElementSibling, vis = !j.closest(".view").hidden && !j.hidden;
+    const fl = vis && slot && slot.getBoundingClientRect().top < 8; if (fl !== j.classList.contains("float")) { slot.style.height = fl ? j.offsetHeight + 24 + "px" : "0px"; j.classList.toggle("float", fl); }
+    if (vis && !fl) j.querySelectorAll("button").forEach(x => x.classList.remove("on")); }); }, { passive: true });
+  // the Loan page marks its sections; mirror them as tabs here
+  function buildLoanJump(){ const n = $("loanJump"), f = $("loanFrame"); try { const secs = [...f.contentDocument.querySelectorAll("[data-jtitle]")];
+      n.innerHTML = secs.map(x => `<button data-jt="${x.id}">${esc(x.dataset.jtitle)}</button>`).join(""); n.hidden = !secs.length; } catch(_){ n.hidden = true; } }
   document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("#stage.buyable")) { e.preventDefault(); openBuy(); } });
   function render(){ renderBought();
     const T = target(), S = Math.max(0, saved()), L = Math.max(0, T - S);
@@ -2016,7 +2027,7 @@ body.mro .sipbar{display:none}
       document.title = T[1]; const fi = $("favicon"); if (fi) fi.href = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>${T[0]}</text></svg>`; } $("v-money").hidden = v !== "money"; if (v === "money") { renderMoney(); loadPrices(true); }
     if (v === "loan") setTimeout(() => { try { renderMoney(); } catch(e){} }, 4000);
     $("v-iphone").hidden = v !== "iphone"; $("v-ring").hidden = v !== "ring"; $("v-loan").hidden = v !== "loan"; { const ft = document.querySelector("footer"); if (ft) ft.hidden = v !== "iphone"; }
-    if (v === "loan") { const f = $("loanFrame"); if (!f.src) { f.src = "/Loan/?t=" + Math.floor(Date.now() / 6e4); f.onload = () => { try { const d = f.contentDocument, fit = () => { f.style.height = Math.max(600, d.documentElement.scrollHeight) + "px"; };
+    if (v === "loan") { const f = $("loanFrame"); if (!f.src) { f.src = "/Loan/?t=" + Math.floor(Date.now() / 6e4); f.onload = () => { setTimeout(buildLoanJump, 600); setTimeout(buildLoanJump, 2500); try { const d = f.contentDocument, fit = () => { f.style.height = Math.max(600, d.documentElement.scrollHeight) + "px"; };
       fit(); new ResizeObserver(fit).observe(d.body); } catch(e){} }; } }
     document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
     if (!MASK && !MAPPROVE && location.hash.slice(1) !== v && !force) try { history.replaceState(null, "", "#" + v); } catch(e){ location.hash = v; }
