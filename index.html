@@ -9,7 +9,7 @@
 <link rel="icon" id="favicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💎</text></svg>">
 <title>iPhone 18 Pro Max Fund</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
-<meta name="build" content="2026-12-10-af">
+<meta name="build" content="2026-12-10-ag">
 <script>
 /* self-update: if the server has a newer build than this cached copy, reload once */
 (function(){ try { var mine = document.querySelector('meta[name="build"]').content;
@@ -533,9 +533,10 @@
   @keyframes sbBob{50%{translate:0 -4px}}
   /* quick-jump tabs above the Money sections */
   .mjump.float{position:fixed;top:8px;left:50%;transform:translateX(-50%);margin:0}
-  .mjump{position:relative;z-index:20;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;width:max-content;max-width:100%;margin:12px auto;padding:5px;border-radius:999px;
+  .mjump{position:relative;z-index:20;display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;width:max-content;max-width:calc(100vw - 24px);margin:12px auto;padding:5px;border-radius:999px;
     background:rgba(10,22,38,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.35)}
-  .mjump button{border:0;cursor:pointer;padding:8px 14px;border-radius:999px;background:transparent;color:var(--text);font:700 13px Sora,sans-serif;white-space:nowrap;transition:background .2s,transform .15s}
+  .mjump::-webkit-scrollbar{display:none}
+  .mjump button{flex:0 0 auto;border:0;cursor:pointer;padding:8px 14px;border-radius:999px;background:transparent;color:var(--text);font:700 13px Sora,sans-serif;white-space:nowrap;transition:background .2s,transform .15s}
   .mjump button:hover{background:rgba(255,255,255,.08)}.mjump button:active{transform:scale(.94)}
   .mjump button.on{background:linear-gradient(135deg,#e8f6ff,#9fd8ff);color:#06213a}
   [id^="msec-"]{scroll-margin-top:70px}
@@ -892,7 +893,7 @@ body.mro .sipbar{display:none}
     <datalist id="dl_bank"></datalist><datalist id="dl_sym"></datalist><datalist id="dl_mf"></datalist>
     <div class="msum" id="mSum"></div>
     <div class="mnote" id="mNote"></div>
-    <div id="mJumpSlot"></div><nav class="mjump" id="mJump" aria-label="Jump to section"><button data-mjump="banks">🏦 Bank balances</button><button data-mjump="sips">🔁 SIPs</button><button data-mjump="spends">🧾 Spends</button></nav>
+    <div id="mJumpSlot"></div><nav class="mjump" id="mJump" aria-label="Jump to section"><button data-mjump="banks">🏦 Banks</button><button data-mjump="fds">📜 FDs</button><button data-mjump="stocks">📈 Shares</button><button data-mjump="mfs">🧺 Mutual funds</button><button data-mjump="sips">🔁 SIPs</button><button data-mjump="emis">🏷️ EMIs</button><button data-mjump="cards">💳 Cards</button><button data-mjump="spends">🧾 Spends</button></nav>
     <div class="mgrid" id="mGrid"></div>
     <div class="card mtips" id="mTips"></div>
     <div id="mJumpPad"></div>
@@ -1122,7 +1123,7 @@ body.mro .sipbar{display:none}
       undoBuy(); if (u.matches("[data-bundo]")) setTimeout(() => showView("iphone"), 400); } });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && $("buyOv").classList.contains("show")) closeBuy(); });
   document.addEventListener("click", e => { const b = e.target.closest("[data-mjump]"); if (!b) return; const c = $("msec-" + b.dataset.mjump); if (!c) return;
-    document.querySelectorAll("[data-mjump]").forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll("[data-mjump]").forEach(x => x.classList.toggle("on", x === b)); try { b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } catch(_){}
     // the last sections sit at the very bottom: add just enough space below so they can reach the top
     const pad = $("mJumpPad"); pad.style.height = "0px"; const top = c.getBoundingClientRect().top + scrollY - 70, room = document.documentElement.scrollHeight - top;
     pad.style.height = Math.max(0, innerHeight - room + 10) + "px";
