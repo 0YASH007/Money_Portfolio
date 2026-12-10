@@ -404,7 +404,14 @@
   .mtools{display:flex;gap:6px;margin:0 0 6px} .mtools input,.mtools select{flex:1 1 0;min-width:0;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:9px 10px;font:500 13.5px Sora,sans-serif}
   .mtools select option{background:#0b1726;color:#f1f8ff}
   #mGrid{align-items:stretch;grid-auto-rows:1fr;row-gap:14px} #mGrid>.card{margin-top:0!important} #mGrid>.card{display:flex;flex-direction:column} #mGrid>.card>.mlist{flex:1 1 auto}
-  .mlist{height:232px;max-height:none!important;overflow-y:auto;overscroll-behavior:contain;margin-right:-6px;padding-right:6px;scrollbar-width:thin}
+  .mlist{height:232px;max-height:none!important;overflow-y:auto;overscroll-behavior:auto;margin-right:-6px;padding-right:6px;scrollbar-width:thin}
+  .mmore{display:none}
+  /* phones/tablets: no box-inside-the-page scrolling (it traps your swipe) — show 4, then "Show all" */
+  @media (hover:none) and (pointer:coarse){
+    .mlist{height:auto;overflow:visible;margin-right:0;padding-right:0}
+    .mlist:not(.all)>.mrow:nth-child(n+5){display:none}
+    .mmore{display:block;width:100%;margin:6px 0 2px;text-align:center}
+  }
   .mlist .mrow{padding:7px 2px;font-size:13.5px} .mlist .mrow small{font-size:11.5px;margin-top:1px}
   .mlist::-webkit-scrollbar{width:6px} .mlist::-webkit-scrollbar-thumb{background:rgba(190,225,255,.25);border-radius:9px}
   .medf{display:grid;gap:10px} .medf label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
@@ -1242,6 +1249,10 @@ body.mro .sipbar{display:none}
   const BANKS = ["HDFC Bank","ICICI Bank","State Bank of India","Axis Bank","Kotak Mahindra Bank","Bank of Baroda","Punjab National Bank","Union Bank of India","Canara Bank","UCO Bank","Bank of India","Central Bank of India","Indian Bank","Indian Overseas Bank","IDBI Bank","IDFC FIRST Bank","IndusInd Bank","Yes Bank","Federal Bank","RBL Bank","AU Small Finance Bank","Bandhan Bank","DBS Bank","Standard Chartered","HSBC","Citi","Saraswat Bank","Cosmos Bank","SVC Bank","Abhyudaya Bank","NKGSB Bank","TJSB Bank","Bank of Maharashtra","Punjab & Sind Bank","Karnataka Bank","South Indian Bank","Karur Vysya Bank","City Union Bank","Jana Small Finance Bank","Equitas Small Finance Bank","Ujjivan Small Finance Bank","Paytm Payments Bank","Airtel Payments Bank","India Post Payments Bank","Post Office"];
   let PX = { st: null, mf: null, mfMap: null, live: null, loading: null };
   // EMI form: labelled fields with hints, a simple "Who pays?" choice, and a one-tap fill from the Loan tab
+  const MSHOWALL = new Set();
+  document.addEventListener("click", e => { const b = e.target.closest("[data-mmore]"); if (!b) return; const k = b.dataset.mmore, l = b.previousElementSibling;
+    if (MSHOWALL.has(k)) { MSHOWALL.delete(k); l.classList.remove("all"); b.textContent = `▾ Show all ${l.querySelectorAll(".mrow").length}`; b.closest(".card").scrollIntoView({ block: "nearest" }); }
+    else { MSHOWALL.add(k); l.classList.add("all"); b.textContent = "▴ Show less"; } });
   function emiForm(){ const L = (lab, inner, hint) => `<label class="ef"><span>${lab}</span>${inner}${hint ? `<small>${hint}</small>` : ""}</label>`;
     return `<details class="efwrap"${(MONEY.emis || []).length ? "" : " open"}><summary class="btn-s">＋ Add an EMI</summary><div class="efgrid">
       <button type="button" class="btn-s efill" data-emifill>🏠 Fill from my home loan</button>
@@ -1483,8 +1494,9 @@ body.mro .sipbar{display:none}
         ${LISTED.includes(sec.key) && allCount > 1 ? `<div class="mtools"><input data-msearch="${sec.key}" placeholder="🔎 Search ${sec.key === "banks" ? "banks" : sec.key === "stocks" ? "shares" : "funds"}…" value="${esc((MUI[sec.key] || {}).q || "")}">
           <select data-msort="${sec.key}">${SORTS[sec.key].map(([v, l]) => `<option value="${v}"${((MUI[sec.key] || {}).sort || "vd") === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>
           ${rows.length < allCount ? `<div class="mempty" style="padding:2px 2px 6px">Showing ${rows.length} of ${allCount}</div>` : ""}` : ""}
-        <div class="mlist">${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-medrow="${sec.key}:${x.id}" title="Edit">✎</button><button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
+        <div class="mlist${MSHOWALL.has(sec.key) ? " all" : ""}">${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-medrow="${sec.key}:${x.id}" title="Edit">✎</button><button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
           : `<div class="mempty">${allCount ? "No match." : "Nothing added yet."}</div>`}</div>
+        ${rows.length > 4 ? `<button class="btn-s mmore" data-mmore="${sec.key}">${MSHOWALL.has(sec.key) ? "▴ Show less" : `▾ Show all ${rows.length}`}</button>` : ""}
         ${rows.length ? `<div class="mtot"><span>${sec.key === "spends" ? `Spent this month · ${(M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk && !isIn(x)).length} spends${inMonth ? ` · money in ${inr(inMonth)}` : ""}` : `${(sec.key === "sips" || sec.key === "emis") ? "Total per month" : "Total"} · ${allCount} ${{ banks: "account", fds: "FD", stocks: "holding", mfs: "fund", sips: "SIP", emis: "EMI" }[sec.key]}${allCount === 1 ? "" : "s"}`}</span><span class="num">${inr(tot)}</span></div>` : ""}
         ${(sec.key === "stocks" || sec.key === "mfs") && allCount ? (() => { const all = M[sec.key] || [], withInv = all.filter(x => +x.invested > 0);
           const inv = withInv.reduce((a, x) => a + +x.invested, 0), cur = withInv.reduce((a, x) => a + itemValue(sec.key, x), 0);
