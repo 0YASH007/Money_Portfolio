@@ -429,6 +429,30 @@
   @keyframes ibShine{0%,55%{left:-80%}100%{left:140%}}
   @keyframes ibBag{0%,100%{transform:rotate(0)}10%{transform:rotate(-12deg)}20%{transform:rotate(10deg)}30%{transform:rotate(0)}}
   @keyframes ibLaunch{30%{transform:scale(.85) rotate(-6deg)}100%{transform:translateY(-120vh) rotate(18deg) scale(.6);opacity:0}}
+  /* purchase finale: flash, the iPhone page closes into its tab, the price flies into spends */
+  .buyflash{position:fixed;inset:0;z-index:90;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+    background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.95),rgba(170,220,255,.55) 18%,rgba(10,25,45,0) 55%);animation:bfFade 1.6s ease-out forwards}
+  .buyflash .bt{font:800 clamp(30px,9vw,56px) Unbounded,Sora,sans-serif;letter-spacing:-.03em;background:linear-gradient(90deg,#fff,#9fd8ff,#ffe8a3,#fff);background-size:300% 100%;
+    -webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 30px rgba(143,208,255,.9));animation:bfText 1.6s cubic-bezier(.2,1.4,.4,1) forwards,bfShimmer 1.2s linear infinite}
+  .buyflash .bs{font:700 14px Sora,sans-serif;color:#eaf6ff;text-shadow:0 2px 12px rgba(0,40,80,.8);animation:bfText 1.6s .1s cubic-bezier(.2,1.4,.4,1) both}
+  .buyflash .wave{position:absolute;left:50%;top:45%;width:20px;height:20px;margin:-10px;border-radius:50%;border:3px solid rgba(190,230,255,.9);animation:bfWave 1.2s ease-out forwards}
+  .buyflash .wave.w2{animation-delay:.18s;border-color:rgba(255,232,163,.8)}
+  @keyframes bfFade{0%{opacity:0}12%{opacity:1}70%{opacity:1}100%{opacity:0}}
+  @keyframes bfText{0%{transform:scale(.3);opacity:0}35%{transform:scale(1.12);opacity:1}55%{transform:scale(1)}85%{opacity:1}100%{transform:scale(1.05);opacity:0}}
+  @keyframes bfShimmer{to{background-position:-300% 0}}
+  @keyframes bfWave{to{transform:scale(60);opacity:0;border-width:.5px}}
+  .vclose{animation:vClose .85s cubic-bezier(.65,0,.35,1) forwards;pointer-events:none}
+  @keyframes vClose{40%{transform:scale(.9);filter:blur(0);border-radius:40px;opacity:1}100%{transform:scale(.02);filter:blur(8px);border-radius:60px;opacity:0}}
+  .tabgone{animation:tabGone .6s cubic-bezier(.6,0,.4,1) forwards;overflow:hidden;white-space:nowrap}
+  @keyframes tabGone{0%{max-width:200px}40%{transform:scale(1.15);color:#fff}100%{max-width:0;padding-left:0;padding-right:0;transform:scale(0);opacity:0}}
+  .flyamt{position:fixed;z-index:95;left:0;top:0;pointer-events:none;padding:12px 20px;border-radius:999px;font:800 26px Unbounded,Sora,sans-serif;color:#fff;white-space:nowrap;
+    background:linear-gradient(135deg,#ff8a7a,#e0466b);box-shadow:0 12px 40px rgba(224,70,107,.6),0 0 0 3px rgba(255,255,255,.25)}
+  .flyamt::after{content:"";position:absolute;inset:-6px;border-radius:999px;border:2px solid rgba(255,180,170,.6);animation:ibGlowRing 1s ease-out infinite}
+  @keyframes ibGlowRing{to{transform:scale(1.35);opacity:0}}
+  .mrow.justadded{animation:rowGlow 2.6s ease-out;border-radius:12px}
+  @keyframes rowGlow{0%{background:rgba(255,138,122,.45);box-shadow:0 0 0 2px rgba(255,138,122,.9),0 0 30px rgba(255,138,122,.7)}100%{background:transparent;box-shadow:0 0 0 0 transparent}}
+  .amthit{display:inline-block;animation:amtHit .6s cubic-bezier(.2,1.8,.4,1)}
+  @keyframes amtHit{0%{transform:scale(1)}40%{transform:scale(1.5);color:#ff8a7a}100%{transform:scale(1)}}
   .buymodal{text-align:left}.buymodal .emo,.buymodal h3,.buymodal>p{text-align:center}
   .buymodal label{display:block;font-size:12px;color:var(--muted);margin:0 0 4px}
   .buymodal input,.buymodal select{width:100%;margin:0 0 12px;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:14px;color:var(--text);padding:11px 12px;font:700 16px Sora,sans-serif;text-align:left;outline:0;color-scheme:dark}
@@ -918,19 +942,54 @@ body.mro .sipbar{display:none}
   function openBuy(){ $("buyPrice").value = BUY_DEFAULT.price || target(); $("buyDate").value = BUY_DEFAULT.date || todayKey();
     $("buyBank").innerHTML = bankOpts("", true); $("buyOv").classList.add("show"); setTimeout(() => $("buyGo").focus(), 50); }
   function closeBuy(){ $("buyOv").classList.remove("show"); }
+  const calm = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch(e){ return false; } };
   function confirmBuy(){
     if (CLOUD.user && !CLOUD.moneyReady) { toast("⏳", "Still loading your Money data — try again in a few seconds."); return; }
     const price = +String($("buyPrice").value).replace(/[,₹\s]/g, "") || 0, dt = $("buyDate").value, bankId = $("buyBank").value;
     if (!(price > 0)) { toast("✍️", "Enter the price you paid."); $("buyPrice").focus(); return; }
     const date = /^\d{4}-\d{2}-\d{2}$/.test(dt) ? dt : todayKey();
     const sp = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: "out", date, amount: price, name: "📱 iPhone 18 Pro Max (256 GB, Glacier Blue)", bankId, updated: todayKey() };
-    (MONEY.spends = MONEY.spends || []).push(sp); if (bankId) bankMove(bankId, -price); moneySave();
-    BOUGHT = { date, price, spendId: sp.id, hidden: true }; closeBuy();
+    closeBuy(); $("buyGo").disabled = true;
+    // 1 · the phone button blasts off, flash + shockwaves, fanfare
     const b = $("boughtBtn"), r = b ? b.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0 };
     if (b) b.classList.add("launch");
-    burst(r.left + r.width / 2, r.top, 160); for (let i = 1; i < 4; i++) setTimeout(() => burst(innerWidth * (.15 + Math.random() * .7), innerHeight * (.2 + Math.random() * .25), 90), i * 280);
-    fanfare(); try { navigator.vibrate && navigator.vibrate([30, 60, 30, 60, 80]); } catch(e){}
-    setTimeout(() => { boughtSave(); showView("money"); toast("🎉", `Congratulations on the iPhone 18 Pro Max! <b>${inr(price)}</b> added to your spends.`); }, 1300); }
+    burst(r.left + r.width / 2, r.top, 200);
+    for (let i = 1; i < 6; i++) setTimeout(() => burst(innerWidth * (.1 + Math.random() * .8), innerHeight * (.15 + Math.random() * .35), 110), i * 220);
+    setTimeout(() => sparkle(innerWidth / 2, innerHeight * .45, Math.min(innerWidth, 500) / 2.2), 250);
+    const fl = document.createElement("div"); fl.className = "buyflash";
+    fl.innerHTML = `<i class="wave"></i><i class="wave w2"></i><div class="bt">Purchased!</div><div class="bs">iPhone 18 Pro Max · ${inr(price)}</div>`;
+    document.body.appendChild(fl); setTimeout(() => fl.remove(), 1700);
+    fanfare(); try { navigator.vibrate && navigator.vibrate([30, 60, 30, 60, 120]); } catch(e){}
+    // 2 · the iPhone page shrinks into its tab and the tab folds away
+    const tab = document.querySelector('.tabs button[data-v="iphone"]'), vi = $("v-iphone");
+    setTimeout(() => { if (tab && vi) { const tr = tab.getBoundingClientRect(), vr = vi.getBoundingClientRect();
+        vi.style.transformOrigin = `${tr.left + tr.width / 2 - vr.left}px ${tr.top + tr.height / 2 - vr.top}px`; vi.classList.add("vclose"); }
+      if (tab) tab.classList.add("tabgone"); }, calm() ? 0 : 1000);
+    // 3 · save, open Money, fly the price into the new spend row
+    setTimeout(() => {
+      (MONEY.spends = MONEY.spends || []).push(sp); if (bankId) bankMove(bankId, -price); moneySave();
+      BOUGHT = { date, price, spendId: sp.id, hidden: true };
+      if (vi) { vi.classList.remove("vclose"); vi.style.transformOrigin = ""; } if (tab) tab.classList.remove("tabgone");
+      boughtSave(); showView("money"); $("buyGo").disabled = false;
+      requestAnimationFrame(() => flyToSpend(sp.id, price)); }, calm() ? 50 : 1900); }
+  function flyToSpend(id, price){
+    const amt = document.querySelector(`[data-medit="spends:${id}:amount"]`), row = amt && amt.closest(".mrow");
+    const done = () => { toast("🎉", `Congratulations on the iPhone 18 Pro Max! <b>${inr(price)}</b> added to your spends.`); };
+    if (!amt) { done(); return; }
+    amt.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" });
+    if (calm() || !amt.animate) { row && row.classList.add("justadded"); done(); return; }
+    const chip = document.createElement("div"); chip.className = "flyamt"; chip.textContent = "−" + inr(price); document.body.appendChild(chip);
+    setTimeout(() => { const a = amt.getBoundingClientRect(), c = chip.getBoundingClientRect();
+      const sx = innerWidth / 2 - c.width / 2, sy = innerHeight / 2 - c.height / 2, ex = a.left + a.width / 2 - c.width / 2, ey = a.top + a.height / 2 - c.height / 2;
+      const anim = chip.animate([
+        { transform: `translate(${sx}px,${sy + 60}px) scale(.2)`, opacity: 0 },
+        { transform: `translate(${sx}px,${sy}px) scale(1.25)`, opacity: 1, offset: .25 },
+        { transform: `translate(${sx}px,${sy}px) scale(1)`, opacity: 1, offset: .45 },
+        { transform: `translate(${(sx + ex) / 2}px,${Math.min(sy, ey) - 90}px) scale(.8)`, opacity: 1, offset: .75 },
+        { transform: `translate(${ex}px,${ey}px) scale(.35)`, opacity: .2 }], { duration: 1500, easing: "cubic-bezier(.45,0,.3,1)", fill: "forwards" });
+      anim.onfinish = () => { chip.remove(); burst(a.left + a.width / 2, a.top + a.height / 2, 70);
+        if (row) { row.classList.remove("justadded"); void row.offsetWidth; row.classList.add("justadded"); }
+        amt.classList.add("amthit"); setTimeout(() => amt.classList.remove("amthit"), 700); chime(5000); done(); }; }, 450); }
   function undoBuy(){ if (!BOUGHT) return;
     if (BOUGHT.spendId) { const x = (MONEY.spends || []).find(y => y.id === BOUGHT.spendId);
       if (x) { if (x.bankId) bankMove(x.bankId, -spSign(x) * (+x.amount || 0)); MONEY.spends = MONEY.spends.filter(y => y.id !== x.id); moneySave(); } }
