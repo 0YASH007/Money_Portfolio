@@ -406,6 +406,7 @@
   #mGrid{align-items:stretch;grid-auto-rows:1fr;row-gap:14px} #mGrid>.card{margin-top:0!important} #mGrid>.card{display:flex;flex-direction:column} #mGrid>.card>.mlist{flex:1 1 auto}
   .mlist{height:232px;max-height:none!important;overflow-y:auto;overscroll-behavior:auto;margin-right:-6px;padding-right:6px;scrollbar-width:thin}
   .mmore{display:none}
+  .maddbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:16px;background:#0f2a22;border:1px solid rgba(16,185,129,.5);color:#e8fff6;box-shadow:0 8px 30px rgba(0,0,0,.4);font-size:14px}
   .cardhint{width:100%;font-size:12.5px;color:var(--mint,#10b981)}.cardhint:empty{display:none}
   /* phones/tablets: no box-inside-the-page scrolling (it traps your swipe) — show 4, then "Show all" */
   @media (hover:none) and (pointer:coarse){
@@ -1236,6 +1237,8 @@ body.mro .sipbar{display:none}
 
   // ---------- money: bank, FD, stocks, mutual funds, SIP, EMI, daily spends ----------
   let MASK = null; { const a = location.hash.match(/^#mask=([A-Za-z0-9]+)\.([A-Za-z0-9_-]+)$/); if (a) MASK = { owner: a[1], topic: a[2] }; }
+  // private "add these" link: #madd=<base64 JSON {cards:[…]}> — shows a button; nothing is added until you tap it
+  let MADD = null; { const a = location.hash.match(/^#madd=([A-Za-z0-9_-]+)$/); if (a) try { MADD = JSON.parse(decodeURIComponent(escape(atob(a[1].replace(/-/g, "+").replace(/_/g, "/"))))); } catch(e){} }
   let MAPPROVE = null; { const a = location.hash.match(/^#mapprove=([A-Za-z0-9]+)$/); if (a) MAPPROVE = a[1]; }
   const MK = LS + "_money";
   const MONEY_SECTIONS = [
@@ -1621,7 +1624,16 @@ body.mro .sipbar{display:none}
     window.scrollTo(0, 0); }
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showView(b.dataset.v));
   addEventListener("hashchange", () => { if (!MASK) showView(location.hash.slice(1)); });
-  showView(/^#(mask|mapprove)=/.test(location.hash) ? "money" : location.hash.slice(1));
+  showView(/^#(mask|mapprove|madd)=/.test(location.hash) ? "money" : location.hash.slice(1));
+  if (MADD && Array.isArray(MADD.cards) && MADD.cards.length) { const bar = document.createElement("div"); bar.className = "maddbar";
+    bar.innerHTML = `<div>💳 This private link adds <b>${MADD.cards.length} credit cards</b> to your Money tab: ${MADD.cards.map(c => esc(c.name)).join(", ")}. Cards already there are skipped.</div><div><button class="btn-s sipb ok" id="maddGo">Add these cards</button> <button class="btn-s" id="maddNo">Not now</button></div>`;
+    document.body.appendChild(bar);
+    const done = () => { bar.remove(); MADD = null; try { history.replaceState(null, "", "#money"); } catch(e){} };
+    $("maddNo").onclick = done;
+    $("maddGo").onclick = () => { if (CLOUD.user && !CLOUD.moneyReady) { toast("⏳", "Still loading your Money data — try again in a few seconds."); return; }
+      const have = new Set((MONEY.cards || []).map(c => String(c.name).toLowerCase())); let n = 0;
+      MADD.cards.forEach(c => { if (have.has(String(c.name).toLowerCase())) return; (MONEY.cards = MONEY.cards || []).push(Object.assign({ id: "card_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), amount: 0, updated: todayKey() }, c)); n++; });
+      const tot = MADD.cards.length; moneySave(); done(); toast("💳", `Added <b>${n}</b> card${n === 1 ? "" : "s"}${n < tot ? ` · ${tot - n} already there` : ""}. Tap ✎ on each to add statement & due day.`); }; }
 
 
   // ---------- cloud sync (Firebase: Google sign-in + Firestore) ----------
@@ -1960,7 +1972,7 @@ body.mro .sipbar{display:none}
       unsubs.push(setDoc("ring").onSnapshot(s => { if (!s.exists || s.metadata.hasPendingWrites) return;
         applying = true; RING = Object.assign({}, RING_DEFAULT, s.data()); try { localStorage.setItem(RK, JSON.stringify(RING)); } catch(e){}
         ringFill(); ringCalc(); applying = false; }, () => {}));
-      unsubs.push(setDoc("money").onSnapshot(s => { if (!s.exists || s.metadata.hasPendingWrites) return;
+      unsubs.push(setDoc("money").onSnapshot(s => { if (!s.metadata.fromCache) CLOUD.moneyReady = true; if (!s.exists || s.metadata.hasPendingWrites) return;
         applying = true; MONEY = Object.assign(MONEY_BLANK(), s.data()); try { localStorage.setItem(MK, JSON.stringify(MONEY)); } catch(e){} renderMoney(); applying = false; }, () => {}));
       unsubs.push(setDoc("prefs").onSnapshot(s => { if (!s.exists || s.metadata.hasPendingWrites) return; const b = s.data().basis;
         if (b && b !== basis) { basis = b; try { localStorage.setItem(LS + "_basis", b); } catch(e){} render(); hint(); } }, () => {}));
