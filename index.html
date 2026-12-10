@@ -1018,7 +1018,7 @@ body.mro .sipbar{display:none}
     closeBuy(); $("buyGo").disabled = true;
     const finish = () => {
       let spendId = null;
-      if (bankId && take > 0) { const sp = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: "out", date, amount: take, name: "📱 iPhone 18 Pro Max (bank part)", bankId, updated: todayKey() };
+      if (bankId && take > 0) { const sp = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: "out", date: todayKey(), amount: take, name: "📱 iPhone 18 Pro Max (bank part)", bankId, updated: todayKey() };
         (MONEY.spends = MONEY.spends || []).push(sp); bankMove(bankId, -take); moneySave(); spendId = sp.id; }
       BOUGHT = { date, price, spendId, take: bankId && take > 0 ? { id: bankId, amt: take } : null, dad, dadOwes, cash: price - (bankId ? take : 0) - dad, hidden: true }; boughtSave(); showView("money"); $("buyGo").disabled = false; };
     if (calm()) { finish(); requestAnimationFrame(() => flyToBank(BOUGHT && BOUGHT.spendId, take, price, bankId)); return; }
@@ -1782,6 +1782,9 @@ body.mro .sipbar{display:none}
   function fitLists(){ document.querySelectorAll("#mGrid .mlist").forEach(l => { const r = [...l.children].filter(e => e.classList.contains("mrow")).slice(0, 4);
     }); }
   function renderMoney(){
+    try { if (BOUGHT && BOUGHT.take && +BOUGHT.take.amt > 0 && !BOUGHT.spendId && (!CLOUD.user || CLOUD.moneyReady) && !document.body.classList.contains("mro")) {
+      const sp = { id: Date.now().toString(36) + "ip", kind: "out", date: todayKey(), amount: +BOUGHT.take.amt, name: "📱 iPhone 18 Pro Max (bank part)", bankId: BOUGHT.take.id, updated: todayKey() };
+      (MONEY.spends = MONEY.spends || []).push(sp); BOUGHT.spendId = sp.id; try { localStorage.setItem(MK, JSON.stringify(MONEY)); } catch(e){} CLOUD.putSetting("money", MONEY); boughtSave(); } } catch(e){}
     if (!$("mGrid")) return; try { fdAlerts(); } catch(e){} try { renderTips(); } catch(e){}
     const M = MONEY, bank = mSum(M.banks, "amount"), fd = mSum(M.fds, "amount");
     const vSum = k => (M[k] || []).reduce((a, x) => a + itemValue(k, x), 0), stV = vSum("stocks"), mfV = vSum("mfs");
