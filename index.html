@@ -505,6 +505,15 @@
   .uf.front{transform:rotateY(180deg);filter:brightness(.08) drop-shadow(0 30px 40px rgba(0,0,0,.55));transition:filter 1.2s .35s}
   .ustage.s4 .uflip{transform:rotateY(180deg)}
   .ustage.s4 .uf.front{filter:brightness(1.12) saturate(1.15) drop-shadow(0 0 26px rgba(143,208,255,.95)) drop-shadow(0 0 70px rgba(120,190,255,.7))}
+  /* the big phone itself is the "I bought it" button */
+  .stage.buyable{cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .stage.buyable:active .photo,.stage.buyable:active .phone{transform:scale(.97);transition:transform .15s}
+  .stagebuy{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);z-index:6;border:0;cursor:pointer;white-space:nowrap;
+    padding:10px 18px;border-radius:999px;font:800 14px Sora,sans-serif;color:#06213a;background:linear-gradient(135deg,#ffffff,#bfe3ff 55%,#8fd0ff);
+    box-shadow:0 10px 26px rgba(0,0,0,.45),0 0 0 0 rgba(143,208,255,.6);animation:sbPulse 2s ease-out infinite,sbBob 3s ease-in-out infinite}
+  .stagebuy:hover{filter:brightness(1.06)}
+  @keyframes sbPulse{0%{box-shadow:0 10px 26px rgba(0,0,0,.45),0 0 0 0 rgba(143,208,255,.6)}100%{box-shadow:0 10px 26px rgba(0,0,0,.45),0 0 0 16px rgba(143,208,255,0)}}
+  @keyframes sbBob{50%{translate:0 -4px}}
   #buyOv{align-items:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px}
   .buymodal{text-align:left;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;padding:18px 18px 0;margin:auto}
   .buymodal .emo{font-size:40px}.buymodal h3{margin:6px 0 2px;font-size:20px}.buymodal>p{margin:0 0 12px}
@@ -736,6 +745,7 @@ body.mro .sipbar{display:none}
         <div class="glare"></div>
       </div></div>
       <div class="badge-pct num"><span id="pct">0%</span><small>funded</small></div>
+      <button class="stagebuy" id="stageBuy" hidden aria-label="I bought it — mark the iPhone as purchased">🛍️ I bought it</button>
     </div>
 
   </section>
@@ -990,7 +1000,9 @@ body.mro .sipbar{display:none}
   function renderBought(){ const el = $("boughtBox"); if (!el) return; const ro = document.body.classList.contains("ro") || document.body.classList.contains("mro");
     $("ipEyebrow").textContent = BOUGHT ? "Purchased 🎉" : "Next upgrade"; applyBoughtTab();
     { const rb = $("ringUndoBox"); if (rb) rb.innerHTML = BOUGHT && !ro ? (BOUGHT.take && BOUGHT.take.pending ? `<button class="btn-s" data-btake title="Take it from the bank and add to spends">🏦 ${inr(+BOUGHT.take.amt)} paid from ${esc((acctOf(BOUGHT.take.id) || {}).name || "bank")}</button> ` : "") + `<button class="btn-s" data-bundo title="Undo the iPhone purchase">↺ Undo iPhone</button>` : ""; }
-    if (!BOUGHT) { el.innerHTML = ro ? "" : `<button class="ibuy" id="boughtBtn" aria-label="I bought my iPhone — mark it as purchased"><span class="isl"><span>Bought it? 🛍️</span></span><span class="shine"></span>
+    { const can = !BOUGHT && !ro; $("stage").classList.toggle("buyable", can); $("stageBuy").hidden = !can; }
+    if (!BOUGHT) { el.innerHTML = ""; return; }
+    if (false) { el.innerHTML = ro ? "" : `<button class="ibuy" id="boughtBtn" aria-label="I bought my iPhone — mark it as purchased"><span class="isl"><span>Bought it? 🛍️</span></span><span class="shine"></span>
       <span class="ic">🛍️</span><span class="t1">I bought it</span><span class="t2">Tap to finish</span><span class="bar"></span></button><div class="ibhint">Tap the phone once you've bought it</div>`; return; }
     const d = new Date(BOUGHT.date + "T00:00:00"), ac = new Date(d); ac.setDate(ac.getDate() + 60);
     const acDays = Math.round((ac - new Date(new Date().toDateString())) / 864e5), S = Math.max(0, saved()), P = +BOUGHT.price || 0;
@@ -1068,7 +1080,7 @@ body.mro .sipbar{display:none}
     else if (BOUGHT.take && BOUGHT.take.amt && !BOUGHT.take.pending) { bankMove(BOUGHT.take.id, +BOUGHT.take.amt); moneySave(); }
     BOUGHT = null; boughtSave(); toast("↩", "Purchase undone — the iPhone tab is back."); }
   document.addEventListener("click", e => {
-    if (e.target.closest("#boughtBtn")) openBuy();
+    if (e.target.closest("#boughtBtn,#stageBuy") || (e.target.closest("#stage.buyable") && !e.target.closest("#phPick,#phRemove,input"))) openBuy();
     if (e.target.closest("#buyCancel") || e.target === $("buyOv")) closeBuy();
     if (e.target.closest("#buyGo")) confirmBuy();
     if (e.target.closest("[data-btake]")) { const t = e.target.closest("[data-btake]");
