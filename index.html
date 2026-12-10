@@ -406,6 +406,7 @@
   #mGrid{align-items:stretch;grid-auto-rows:1fr;row-gap:14px} #mGrid>.card{margin-top:0!important} #mGrid>.card{display:flex;flex-direction:column} #mGrid>.card>.mlist{flex:1 1 auto}
   .mlist{height:232px;max-height:none!important;overflow-y:auto;overscroll-behavior:auto;margin-right:-6px;padding-right:6px;scrollbar-width:thin}
   .mmore{display:none}
+  .cardhint{width:100%;font-size:12.5px;color:var(--mint,#10b981)}.cardhint:empty{display:none}
   /* phones/tablets: no box-inside-the-page scrolling (it traps your swipe) — show 4, then "Show all" */
   @media (hover:none) and (pointer:coarse){
     .mlist{height:auto;overflow:visible;margin-right:0;padding-right:0}
@@ -1244,15 +1245,41 @@ body.mro .sipbar{display:none}
     { key: "mfs",    title: "🧺 Mutual funds", fields: [["name", "Search fund name", "mf"], ["units", "Units", "n"], ["invested", "Invested ₹ (optional)", "n"]] },
     { key: "sips",   title: "🔁 SIPs (monthly)", fields: [["name", "Fund"], ["amount", "₹ / month", "n"], ["day", "Debit date (1-31)", "n"], ["bankId", "Debited from", "acct"]] },
     { key: "emis",   title: "🏷️ EMIs (monthly)", fields: [["name", "Loan / item"], ["amount", "Full EMI ₹ / month", "n"], ["day", "Debit date (1-31)", "n"], ["with", "Shared with (e.g. Dad)"], ["share", "My share % (blank = 100)", "n"], ["start", "First EMI date", "d"], ["months", "Total EMIs (months)", "n"]] },
+    { key: "cards",  title: "💳 Credit cards", fields: [["name", "Card name e.g. HDFC Millennia (no card number)"], ["limit", "Credit limit ₹", "n"], ["amount", "Outstanding now ₹", "n"], ["stmt", "Statement day (1-31)", "n"], ["due", "Due day (1-31)", "n"], ["best", "Best for e.g. Swiggy, Amazon, fuel"], ["reward", "Reward e.g. 5% cashback"], ["bankId", "Bill paid from", "acct"]] },
     { key: "spends", title: "🧾 Daily spends & money in", fields: [["kind", "Type", "kind"], ["date", "Date", "d"], ["amount", "Amount ₹", "n"], ["name", "On what? / From where?"], ["bankId", "Bank", "acct"]] }
   ];
   const BANKS = ["HDFC Bank","ICICI Bank","State Bank of India","Axis Bank","Kotak Mahindra Bank","Bank of Baroda","Punjab National Bank","Union Bank of India","Canara Bank","UCO Bank","Bank of India","Central Bank of India","Indian Bank","Indian Overseas Bank","IDBI Bank","IDFC FIRST Bank","IndusInd Bank","Yes Bank","Federal Bank","RBL Bank","AU Small Finance Bank","Bandhan Bank","DBS Bank","Standard Chartered","HSBC","Citi","Saraswat Bank","Cosmos Bank","SVC Bank","Abhyudaya Bank","NKGSB Bank","TJSB Bank","Bank of Maharashtra","Punjab & Sind Bank","Karnataka Bank","South Indian Bank","Karur Vysya Bank","City Union Bank","Jana Small Finance Bank","Equitas Small Finance Bank","Ujjivan Small Finance Bank","Paytm Payments Bank","Airtel Payments Bank","India Post Payments Bank","Post Office"];
   let PX = { st: null, mf: null, mfMap: null, live: null, loading: null };
   // EMI form: labelled fields with hints, a simple "Who pays?" choice, and a one-tap fill from the Loan tab
+  document.addEventListener("click", e => { const b = e.target.closest("[data-cardpay]"); if (!b || document.body.classList.contains("mro")) return;
+    const c = (MONEY.cards || []).find(x => x.id === b.dataset.cardpay); if (!c) return; const bk = acctOf(c.bankId);
+    const v = prompt(`Amount paid towards ${c.name}${bk ? " from " + bk.name : ""} (₹):`, +c.amount || ""); if (v === null) return; const a = +String(v).replace(/,/g, ""); if (!(a > 0)) return;
+    c.amount = Math.round(((+c.amount || 0) - a) * 100) / 100; c.updated = todayKey(); if (bk) bankMove(bk.id, -a);
+    moneySave(); toast("💳", `${inr(a)} paid to ${esc(c.name)}${bk ? ` · taken from ${esc(bk.name)}` : " · pick “Bill paid from” (✎) to also update a bank"}.`); });
+  // spends: suggest the best card for what you typed (from each card's "Best for")
+  function bestCardFor(text){ const t = String(text || "").toLowerCase(); if (t.length < 3) return null;
+    for (const c of MONEY.cards || []) for (const w of String(c.best || "").toLowerCase().split(/[,/;]+/).map(x => x.trim()).filter(x => x.length >= 3)) if (t.includes(w) || w.includes(t)) return { c, w }; return null; }
+  document.addEventListener("input", e => { const i = e.target; if (!i.matches || !i.matches('.mform[data-msec="spends"] [data-mf="name"]')) return; const box = i.closest(".mform"), sel = box.querySelector('[data-mf="bankId"]');
+    let h = box.querySelector(".cardhint"); if (!h) { h = document.createElement("div"); h.className = "cardhint"; box.appendChild(h); }
+    const m = bestCardFor(i.value); if (!m) { h.innerHTML = ""; return; }
+    if (sel && !sel.dataset.touched) sel.value = m.c.id;
+    h.innerHTML = `💡 Use <b>💳 ${esc(m.c.name)}</b> for ${esc(m.w)}${m.c.reward ? ` — ${esc(m.c.reward)}` : ""}`; });
+  document.addEventListener("change", e => { if (e.target.matches && e.target.matches('.mform[data-msec="spends"] [data-mf="bankId"]')) e.target.dataset.touched = "1"; });
   const MSHOWALL = new Set();
   document.addEventListener("click", e => { const b = e.target.closest("[data-mmore]"); if (!b) return; const k = b.dataset.mmore, l = b.previousElementSibling;
     if (MSHOWALL.has(k)) { MSHOWALL.delete(k); l.classList.remove("all"); b.textContent = `▾ Show all ${l.querySelectorAll(".mrow").length}`; b.closest(".card").scrollIntoView({ block: "nearest" }); }
     else { MSHOWALL.add(k); l.classList.add("all"); b.textContent = "▴ Show less"; } });
+  function cardForm(){ const L = (lab, inner, hint) => `<label class="ef"><span>${lab}</span>${inner}${hint ? `<small>${hint}</small>` : ""}</label>`;
+    return `<details class="efwrap"${(MONEY.cards || []).length ? "" : " open"}><summary class="btn-s">＋ Add a credit card</summary><div class="efgrid">
+      ${L("Card name", `<input data-mf="name" maxlength="40" placeholder="e.g. HDFC Millennia">`, "Just a name — never the card number")}
+      ${L("Credit limit ₹", `<input data-mf="limit" inputmode="decimal" placeholder="e.g. 100000">`)}
+      ${L("Outstanding now ₹", `<input data-mf="amount" inputmode="decimal" placeholder="e.g. 0">`, "What you owe today (from the card app)")}
+      ${L("Bill paid from", `<select data-mf="bankId" class="mbsel">${bankOpts("")}</select>`)}
+      ${L("Statement day", `<input data-mf="stmt" inputmode="numeric" placeholder="e.g. 15">`, "Day of month the bill is made")}
+      ${L("Due day", `<input data-mf="due" inputmode="numeric" placeholder="e.g. 4">`, "Last day to pay without interest")}
+      ${L("Best for", `<input data-mf="best" maxlength="60" placeholder="e.g. Swiggy, Amazon, fuel">`, "Words separated by commas — used to suggest this card in spends")}
+      ${L("Reward", `<input data-mf="reward" maxlength="40" placeholder="e.g. 5% cashback">`)}
+    </div></details>`; }
   function emiForm(){ const L = (lab, inner, hint) => `<label class="ef"><span>${lab}</span>${inner}${hint ? `<small>${hint}</small>` : ""}</label>`;
     return `<details class="efwrap"${(MONEY.emis || []).length ? "" : " open"}><summary class="btn-s">＋ Add an EMI</summary><div class="efgrid">
       <button type="button" class="btn-s efill" data-emifill>🏠 Fill from my home loan</button>
@@ -1342,7 +1369,19 @@ body.mro .sipbar{display:none}
   const updAgo = d => { const a = updAge(d); return a <= 0 ? " (today)" : a === 1 ? " (yesterday)" : ` (${a} days ago)`; };
   // bank picker for spends: deduct from / refund to the chosen bank balance
   const bankLabel = b => b ? b.name + (b.acct ? " · " + b.acct : "") : "";
-  const bankOpts = sel => `<option value="">Cash / not from a bank</option>` + (MONEY.banks || []).map(b => `<option value="${b.id}"${b.id === sel ? " selected" : ""}>${esc(bankLabel(b))} (${inr(+b.amount || 0)})</option>`).join("");
+  const bankOpts = (sel, cards) => `<option value="">Cash / not from a bank</option>` + `<optgroup label="Bank accounts">` + (MONEY.banks || []).map(b => `<option value="${b.id}"${b.id === sel ? " selected" : ""}>${esc(bankLabel(b))} (${inr(+b.amount || 0)})</option>`).join("") + `</optgroup>` +
+    (cards && (MONEY.cards || []).length ? `<optgroup label="Credit cards">` + MONEY.cards.map(c => `<option value="${c.id}"${c.id === sel ? " selected" : ""}>💳 ${esc(c.name)}${+c.limit ? ` (free ${inr(Math.max(0, +c.limit - (+c.amount || 0)))})` : ""}</option>`).join("") + `</optgroup>` : "");
+  const isoD = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const isCard = id => String(id || "").startsWith("card_");
+  const acctOf = id => (MONEY.banks || []).find(b => b.id === id) || (MONEY.cards || []).find(c => c.id === id) || null;
+  const acctLabel = a => !a ? "" : isCard(a.id) ? "💳 " + a.name : bankLabel(a);
+  // credit-card dates: next statement, its due date, and interest-free days for a purchase made today
+  function cardDates(c){ const t = new Date(todayKey() + "T00:00:00"), sd = +c.stmt, dd = +c.due; if (!sd || !dd) return null;
+    const at = (y, m, d) => new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate()));
+    let st = at(t.getFullYear(), t.getMonth(), sd); if (st < t) st = at(t.getFullYear(), t.getMonth() + 1, sd);        // next statement (today counts)
+    let due = at(st.getFullYear(), st.getMonth(), dd); if (due <= st) due = at(st.getFullYear(), st.getMonth() + 1, dd); // its due date
+    let lst = at(st.getFullYear(), st.getMonth() - 1, sd), ldue = at(lst.getFullYear(), lst.getMonth(), dd); if (ldue <= lst) ldue = at(lst.getFullYear(), lst.getMonth() + 1, dd); // last bill's due
+    const D = d => Math.round((d - t) / 864e5); return { st, due, free: D(due), toSt: D(st), billDue: ldue >= t ? ldue : due, toDue: D(ldue >= t ? ldue : due) }; }
   const isIn = x => x && x.kind === "in";
   const spSign = x => isIn(x) ? 1 : -1;     // money in adds to the bank, a spend takes from it
   const kindOpts = sel => `<option value="out"${sel !== "in" ? " selected" : ""}>➖ Spent</option><option value="in"${sel === "in" ? " selected" : ""}>➕ Money in</option>`;
@@ -1366,8 +1405,9 @@ body.mro .sipbar{display:none}
     const { due, days } = sipDue(x), ds = due.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
     const bk = (MONEY.banks || []).find(b => b.id === sipBank(x));
     return `<small class="${days < 0 ? "dn" : ""}">${days < 0 ? `⚠️ ${ds} has passed — was it debited? Mark Paid or Pause` : days === 0 ? `⏳ Due today (${ds})` : `⏳ Due ${ds} (in ${days} day${days === 1 ? "" : "s"})`}${bk ? " · from " + esc(bankLabel(bk)) : " · <span class='dn'>pick a bank (✎)</span>"}</small><div class="sipbar">${btn("paid", "✅ Paid", "ok")}${btn("paused", "⏸ Pause")}</div>`; }
-  function bankMove(bankId, delta){ if (!bankId || !delta) return; const b = (MONEY.banks || []).find(y => y.id === bankId); if (!b) return;
-    b.amount = Math.round(((+b.amount || 0) + delta) * 100) / 100; b.updated = todayKey(); }
+  function bankMove(bankId, delta){ if (!bankId || !delta) return; const b = acctOf(bankId); if (!b) return;
+    // a card's "amount" is what you owe: spending on it (delta < 0) raises it, money in (refund / bill paid) lowers it
+    b.amount = Math.round(((+b.amount || 0) + (isCard(bankId) ? -delta : delta)) * 100) / 100; b.updated = todayKey(); }
   // Invested · Current · Profit line for a holding (or a whole section)
   const plLine = (inv, cur) => { if (!inv) return `<div class="pl"><span>Invested <b>—</b></span><span>Current <b>${inr(cur)}</b></span><span class="mut">add invested ₹ (✎) to see profit</span></div>`;
     const g = cur - inv, c = g >= 0 ? "up" : "dn";
@@ -1417,13 +1457,13 @@ body.mro .sipbar{display:none}
     const M = MONEY, bank = mSum(M.banks, "amount"), fd = mSum(M.fds, "amount");
     const vSum = k => (M[k] || []).reduce((a, x) => a + itemValue(k, x), 0), stV = vSum("stocks"), mfV = vSum("mfs");
     const invOf = k => (M[k] || []).filter(x => +x.invested > 0), inv = [...invOf("stocks").map(x => ["stocks", x]), ...invOf("mfs").map(x => ["mfs", x])];
-    const invAmt = inv.reduce((a, [k, x]) => a + +x.invested, 0), gain = inv.reduce((a, [k, x]) => a + itemValue(k, x), 0) - invAmt, net = bank + fd + stV + mfV;
+    const invAmt = inv.reduce((a, [k, x]) => a + +x.invested, 0), gain = inv.reduce((a, [k, x]) => a + itemValue(k, x), 0) - invAmt, cardOwe = mSum(M.cards, "amount"), net = bank + fd + stV + mfV - cardOwe;
     const sip = mSum(M.sips, "amount"), emiFull = mSum(M.emis, "amount"), emi = (M.emis || []).reduce((a, x) => a + myPart(x), 0), tk = todayKey(), mk = tk.slice(0, 7);
     const spToday = (M.spends || []).filter(x => x.date === tk && !isIn(x)).reduce((a, x) => a + (+x.amount || 0), 0);
     const spMonth = (M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk && !isIn(x)).reduce((a, x) => a + (+x.amount || 0), 0);
     const inMonth = (M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk && isIn(x)).reduce((a, x) => a + (+x.amount || 0), 0);
     $("mSum").innerHTML = `
-      <div><div class="k">Net worth</div><div class="v num">${inr(net)}</div><div class="s">Bank ${inr(bank)} (${(M.banks || []).length}) · FD ${inr(fd)} (${(M.fds || []).length})</div></div>
+      <div><div class="k">Net worth</div><div class="v num">${inr(net)}</div><div class="s">Bank ${inr(bank)} (${(M.banks || []).length}) · FD ${inr(fd)} (${(M.fds || []).length})${cardOwe ? ` · cards −${inr(cardOwe)}` : ""}</div></div>
       <div><div class="k">Investments now</div><div class="v num">${inr(stV + mfV)}</div><div class="s">${(() => { const d = [...(M.stocks || []).map(x => stDay(x.sym, x.qty)), ...(M.mfs || []).map(x => mfDay(x.code, x.units))].filter(v => v != null); if (!d.length) return ""; const t = d.reduce((a, v) => a + v, 0); return `<span class="${t >= 0 ? "up" : "dn"}">Today ${t >= 0 ? "▲" : "▼"} ${inr(Math.abs(t))}</span> · `; })()}Shares ${inr(stV)} (${(M.stocks || []).length}) · MF ${inr(mfV)} (${(M.mfs || []).length})${invAmt ? ` · <span class="${gain >= 0 ? "up" : "dn"}">${gain >= 0 ? "▲" : "▼"} ${inr(Math.abs(gain))} (${(gain / invAmt * 100).toFixed(1)}%)</span>` : ""}</div></div>
       <div><div class="k">Monthly SIP + EMI · your part</div><div class="v num">${inr(sip + emi)}</div><div class="s">${(M.sips || []).length} SIP${(M.sips || []).length === 1 ? "" : "s"} ${inr(sip)} · ${(M.emis || []).length} EMI${(M.emis || []).length === 1 ? "" : "s"} ${inr(emi)}${emiFull > emi ? ` <span title="Full EMI incl. others' share">(full ${inr(emiFull)})</span>` : ""}</div></div>
       <div><div class="k">Spent this month</div><div class="v num">${inr(spMonth)}</div><div class="s">Today ${inr(spToday)} · ${(M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk && !isIn(x)).length} spends${inMonth ? ` · <span class="up">money in ${inr(inMonth)}</span>` : ""}</div></div>`;
@@ -1447,7 +1487,7 @@ body.mro .sipbar{display:none}
           td: (a, b) => day(b) - day(a), ta: (a, b) => day(a) - day(b), az: (a, b) => String(a.name).localeCompare(String(b.name)) }[st.sort || "vd"];
         if (cmp) rows.sort(cmp); }
       if (sec.key === "spends") rows.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id.localeCompare(a.id)), rows = rows.slice(0, 40);
-      const inputs = sec.key === "emis" ? emiForm() : sec.fields.map(([f, ph, t]) => t === "kind" ? `<select data-mf="${f}" class="mbsel" title="${ph}" style="flex:0 1 130px">${kindOpts("out")}</select>` : t === "acct" ? `<select data-mf="${f}" class="mbsel" title="${ph}">${bankOpts(sec.key === "sips" ? hdfcId() : "")}</select>` : (t === "d" ? `<label class="mlab"><span>${ph}</span>` : "") + `<input data-mf="${f}" placeholder="${ph}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? `type="date" value="${sec.key === "spends" ? tk : ""}"` : ""} ${["bank", "sym", "mf"].includes(t) ? `data-mk="${t}" list="dl_${t}" autocomplete="off"` : ""} maxlength="${t === "mf" ? 100 : 40}" title="${ph}">` + (t === "d" ? "</label>" : "")).join("");
+      const inputs = sec.key === "emis" ? emiForm() : sec.key === "cards" ? cardForm() : sec.fields.map(([f, ph, t]) => t === "kind" ? `<select data-mf="${f}" class="mbsel" title="${ph}" style="flex:0 1 130px">${kindOpts("out")}</select>` : t === "acct" ? `<select data-mf="${f}" class="mbsel" title="${ph}">${bankOpts(sec.key === "sips" ? hdfcId() : "", sec.key === "spends")}</select>` : (t === "d" ? `<label class="mlab"><span>${ph}</span>` : "") + `<input data-mf="${f}" placeholder="${ph}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? `type="date" value="${sec.key === "spends" ? tk : ""}"` : ""} ${["bank", "sym", "mf"].includes(t) ? `data-mk="${t}" list="dl_${t}" autocomplete="off"` : ""} maxlength="${t === "mf" ? 100 : 40}" title="${ph}">` + (t === "d" ? "</label>" : "")).join("");
       const line = x => {
         if (sec.key === "stocks" || sec.key === "mfs") { const v = itemValue(sec.key, x), g = v - (+x.invested || 0);
           let sub = "", live = false;
@@ -1476,17 +1516,26 @@ body.mro .sipbar{display:none}
           else if (x.amount) sub += `</small><small>Add the first EMI date and total EMIs to see the target and progress`; }
         if (sec.key === "emis" && (x.with || (x.share !== "" && x.share != null && +x.share < 100))) { const mine = myPart(x), sh = x.share === "" || x.share == null ? 100 : +x.share;
           sub += `</small><small>Shared with ${esc(x.with || "others")} · <b>You ${inr(mine)}</b> (${sh}%) · ${esc(x.with || "Others")} ${inr((+x.amount || 0) - mine)} (${100 - sh}%)`; }
-        else if (sec.key === "spends") { const bk = (M.banks || []).find(b => b.id === x.bankId); sub = (isIn(x) ? '<span class="up">➕ Money in</span> · ' : "") + mDate(x.date) + (x.bankId ? (isIn(x) ? " · into " : " · from ") + (bk ? esc(bankLabel(bk)) : "a deleted bank") : " · cash"); }
+        else if (sec.key === "spends") { const bk = acctOf(x.bankId), cd = isCard(x.bankId); sub = (isIn(x) ? '<span class="up">➕ Money in</span> · ' : "") + mDate(x.date) + (x.bankId ? (isIn(x) ? (cd ? " · to " : " · into ") : (cd ? " · on " : " · from ")) + (bk ? esc(acctLabel(bk)) : "a deleted account") : " · cash"); }
+        else if (sec.key === "cards") { const d = cardDates(x), lim = +x.limit || 0, used = +x.amount || 0, pct = lim ? used / lim * 100 : 0, bk = acctOf(x.bankId);
+          sub = `${lim ? `Limit ${inr(lim)} · <span class="${pct > 30 ? "dn" : "up"}">used ${pct.toFixed(0)}%</span> · free ${inr(Math.max(0, lim - used))}` : "Add the limit (✎)"}</small>` +
+            (d ? `<small>🧾 Statement ${mDate(isoD(d.st))}${d.toSt === 0 ? " (today)" : ` (in ${d.toSt}d)`} · ⏰ <span class="${used > 0 && d.toDue <= 5 ? "dn" : ""}">pay by ${mDate(isoD(d.billDue))} (in ${d.toDue}d)</span> · buy today → <b>${d.free} days</b> interest-free</small>` : `<small class="dn">Add statement & due day (✎) to see dates</small>`) +
+            (x.best || x.reward ? `<small>⭐ ${x.best ? "Best for: " + esc(x.best) : ""}${x.best && x.reward ? " · " : ""}${x.reward ? esc(x.reward) : ""}</small>` : "") +
+            (used > 0 ? `<div class="sipbar"><button class="btn-s sipb ok" data-cardpay="${x.id}">💳 Pay bill${bk ? " from " + esc(bk.name) : ""}</button></div>` : "") + `<small style="display:none">`; }
         const nm = sec.key === "spends" ? (x.name || (isIn(x) ? "Money in" : "Spend")) : x.name;
         const inCls = sec.key === "spends" && isIn(x) ? " up" : "";
         return `<div><b>${esc(nm)}</b>${sub ? `<small>${sub}</small>` : ""}</div><div class="r"><span class="amt2 num${inCls}" data-medit="${sec.key}:${x.id}:amount" title="Tap to update">${inCls ? "+" : ""}${inr(+x.amount || 0)}</span>`; };
       const tot = sec.key === "spends" ? spMonth : (M[sec.key] || []).reduce((a, x) => a + itemValue(sec.key, x), 0);
       const myEmi = sec.key === "emis" ? (M.emis || []).reduce((a, x) => a + myPart(x), 0) : 0;
       const up = sec.key === "stocks" || sec.key === "mfs" ? `<span class="btn-s mup">⬆ Upload file<input type="file" accept=".csv,.xlsx,.xls" data-mup="${sec.key}" aria-label="Upload portfolio file"></span>` : "";
-      const cnt = (allCount ? ` <span class="mcount">${allCount}</span>` : "") + (allCount && tot ? ` <span class="mhtot">${inr(tot)}${sec.key === "spends" ? " this month" : sec.key === "sips" || sec.key === "emis" ? "/mo" : ""}</span>` : "");
+      const cnt = (allCount ? ` <span class="mcount">${allCount}</span>` : "") + (allCount && tot ? ` <span class="mhtot">${inr(tot)}${sec.key === "spends" ? " this month" : sec.key === "sips" || sec.key === "emis" ? "/mo" : sec.key === "cards" ? " owed" : ""}</span>` : "");
       const rf = sec.key === "stocks" || sec.key === "mfs" ? `<button class="btn-s" data-mrefresh="${sec.key}" title="Get the latest prices now">⟳ Refresh</button>` : "";
       const clr = allCount ? `<button class="btn-s mclr" data-mclear="${sec.key}" title="Remove every entry in this section">🗑 Clear all</button>` : "";
       return `<div class="card"><h2><span>${sec.title}${cnt}</span><span class="mh">${rf}${clr}${up}</span></h2>
+        ${sec.key === "cards" && allCount ? (() => { const cs = (M.cards || []).map(c => ({ c, d: cardDates(c) })).filter(o => o.d).sort((a, b) => b.d.free - a.d.free);
+          const dueSoon = (M.cards || []).filter(c => +c.amount > 0 && (cardDates(c) || {}).toDue <= 5);
+          return (cs.length ? `<div class="siptop"><div>🛒 For a big purchase today use <b>${esc(cs[0].c.name)}</b> — ${cs[0].d.free} days before you pay${cs.length > 1 ? ` (${esc(cs[cs.length - 1].c.name)}: only ${cs[cs.length - 1].d.free})` : ""}</div></div>` : "") +
+            (dueSoon.length ? `<div class="siptop" style="border-color:rgba(255,90,90,.5)"><div>⏰ Pay soon: ${dueSoon.map(c => `<b>${esc(c.name)}</b> ${inr(+c.amount)} by ${mDate(isoD(cardDates(c).billDue))}`).join(" · ")}. Always pay the full amount — card interest is ~36–42% a year.</div></div>` : ""); })() : ""}
         ${sec.key === "sips" && allCount ? (() => { const k = monKey(), L = M.sips || [], st = s => L.filter(x => ((x.mon || {})[k] || {}).s === s), pd = st("paid"), pz = st("paused"), pend = L.length - pd.length - pz.length;
           return `<div class="siptop"><div><b>${monName(k)}</b> · ✅ ${pd.length} paid${pd.length ? " (" + inr(pd.reduce((a, x) => a + (+x.mon[k].a || 0), 0)) + ")" : ""} · ⏸ ${pz.length} paused · ⏳ ${pend} to go</div>${pend ? `<div class="sipbar"><button class="btn-s sipb ok" data-msipall="paid">✅ Mark all paid</button><button class="btn-s sipb" data-msipall="paused">⏸ Pause all</button></div>` : ""}</div>`; })() : ""}
         <div class="mform" data-msec="${sec.key}">${inputs}<button class="btn-s" data-madd="${sec.key}">+ Add</button></div>
@@ -1497,7 +1546,7 @@ body.mro .sipbar{display:none}
         <div class="mlist${MSHOWALL.has(sec.key) ? " all" : ""}">${rows.length ? rows.map(x => `<div class="mrow">${line(x)}<button class="mx" data-medrow="${sec.key}:${x.id}" title="Edit">✎</button><button class="mx" data-mdel="${sec.key}:${x.id}" title="Delete">✕</button></div></div>`).join("")
           : `<div class="mempty">${allCount ? "No match." : "Nothing added yet."}</div>`}</div>
         ${rows.length > 4 ? `<button class="btn-s mmore" data-mmore="${sec.key}">${MSHOWALL.has(sec.key) ? "▴ Show less" : `▾ Show all ${rows.length}`}</button>` : ""}
-        ${rows.length ? `<div class="mtot"><span>${sec.key === "spends" ? `Spent this month · ${(M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk && !isIn(x)).length} spends${inMonth ? ` · money in ${inr(inMonth)}` : ""}` : `${(sec.key === "sips" || sec.key === "emis") ? "Total per month" : "Total"} · ${allCount} ${{ banks: "account", fds: "FD", stocks: "holding", mfs: "fund", sips: "SIP", emis: "EMI" }[sec.key]}${allCount === 1 ? "" : "s"}`}</span><span class="num">${inr(tot)}</span></div>` : ""}
+        ${rows.length ? `<div class="mtot"><span>${sec.key === "spends" ? `Spent this month · ${(M.spends || []).filter(x => (x.date || "").slice(0, 7) === mk && !isIn(x)).length} spends${inMonth ? ` · money in ${inr(inMonth)}` : ""}` : `${(sec.key === "sips" || sec.key === "emis") ? "Total per month" : "Total"} · ${allCount} ${{ banks: "account", cards: "card", fds: "FD", stocks: "holding", mfs: "fund", sips: "SIP", emis: "EMI" }[sec.key]}${allCount === 1 ? "" : "s"}`}</span><span class="num">${inr(tot)}</span></div>` : ""}
         ${(sec.key === "stocks" || sec.key === "mfs") && allCount ? (() => { const all = M[sec.key] || [], withInv = all.filter(x => +x.invested > 0);
           const inv = withInv.reduce((a, x) => a + +x.invested, 0), cur = withInv.reduce((a, x) => a + itemValue(sec.key, x), 0);
           return `<div class="pltot">${plLine(inv, cur)}${withInv.length < all.length ? `<div class="mut" style="font-size:11px">Profit counts ${withInv.length} of ${all.length} with an invested amount</div>` : ""}</div>`; })() : ""}
@@ -1520,6 +1569,9 @@ body.mro .sipbar{display:none}
         if (!(+item.units > 0) || !item.name) { toast("✍️", "Pick the fund and enter your units."); return; }
         if (!r) { toast("🔎", "Pick the fund from the suggestions so the NAV can be found."); return; }
         item.code = r[0]; item.name = r[1]; }
+      else if (k === "cards") { if (!item.name) { toast("✍️", "Give the card a name, e.g. HDFC Millennia."); return; }
+        if (/\d{8,}/.test(String(item.name).replace(/[\s-]/g, ""))) { toast("🔒", "Don't enter the card number — just a name like “HDFC Millennia”."); return; }
+        item.id = "card_" + item.id; item.amount = +item.amount || 0; }
       else if ((k !== "spends" && !item.name) || !(+item.amount > 0)) { toast("✍️", "Fill in the name and an amount first."); return; }
       if (k === "spends" && !item.date) item.date = todayKey();
       item.updated = todayKey(); (MONEY[k] = MONEY[k] || []).push(item);
@@ -1629,6 +1681,10 @@ body.mro .sipbar{display:none}
     if (spMonth && dayOfMonth >= 5) { const byWhat = {}; mon.forEach(x => { const k = (x.name || "Other").trim().toLowerCase(); byWhat[k] = (byWhat[k] || 0) + (+x.amount || 0); });
       const top = Object.entries(byWhat).sort((a, b) => b[1] - a[1])[0];
       add("🧾", `On track to spend ${inr(spPace)} this month`, `${inr(spMonth)} in ${dayOfMonth} days${top && mon.length >= 3 ? `; biggest item <b>${esc(top[0])}</b> ${inr(top[1])} (${(top[1] / spMonth * 100).toFixed(0)}%)` : ""}.`); }
+    // 8b · credit cards
+    (M.cards || []).forEach(c => { const lim = +c.limit || 0, used = +c.amount || 0, d = cardDates(c);
+      if (d && used > 0 && d.toDue <= 7) add("⏰", `Pay ${esc(c.name)} in full by ${mDate(isoD(d.billDue))}`, `${inr(used)} due in ${d.toDue} day${d.toDue === 1 ? "" : "s"}. Paying only the minimum means ~3–3.5% interest a month on the whole balance and on new spends.`);
+      if (lim && used / lim > 0.3) add("💳", `${esc(c.name)} is ${(used / lim * 100).toFixed(0)}% used`, `${inr(used)} of ${inr(lim)}. Keeping it under 30% (${inr(lim * 0.3)}) helps your credit score — move some spends to another card or pay part of it now.`); });
     // 9 · SIPs not marked this month
     const pend = (M.sips || []).filter(x => !((x.mon || {})[mk]) && +x.day && dayOfMonth > +x.day);
     if (pend.length) add("🔁", `${pend.length} SIP${pend.length > 1 ? "s" : ""} not marked for this month`, `${pend.map(x => esc(x.name)).join(", ")} — check they were debited, then mark Paid (or Pause) in SIPs so your bank balance stays right.`);
@@ -1660,7 +1716,7 @@ body.mro .sipbar{display:none}
     let fields = sec.fields.map(([f, ph, t]) => [f, ph.replace(/ \(.*\)$/, "").replace(/\(pick or type\)/, "").trim(), t]);
     if (k === "stocks" || k === "mfs") fields = fields.concat([]);
     $("mEdTitle").firstChild.textContent = "Edit · " + sec.title.replace(/^\S+\s/, "") + " ";
-    $("mEdBody").innerHTML = fields.map(([f, ph, t]) => t === "kind" ? `<label>${esc(ph)}<select data-medf="${f}">${kindOpts(x[f])}</select></label>` : t === "acct" ? `<label>${esc(ph)}<select data-medf="${f}">${bankOpts(x[f] || "")}</select></label>` : `<label>${esc(ph)}<input data-medf="${f}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? 'type="date"' : ""}
+    $("mEdBody").innerHTML = fields.map(([f, ph, t]) => t === "kind" ? `<label>${esc(ph)}<select data-medf="${f}">${kindOpts(x[f])}</select></label>` : t === "acct" ? `<label>${esc(ph)}<select data-medf="${f}">${bankOpts(x[f] || "", k === "spends")}</select></label>` : `<label>${esc(ph)}<input data-medf="${f}" ${t === "n" ? 'inputmode="decimal"' : ""} ${t === "d" ? 'type="date"' : ""}
       ${["bank", "sym", "mf"].includes(t) && !fixedName ? `data-mk="${t}" list="dl_${t}" autocomplete="off"` : ""} ${fixedName && f === "name" ? "readonly" : ""} value="${esc(x[f] ?? "")}"></label>`).join("") +
       (fixedName ? `<div class="mempty" style="padding:0">To switch to a different ${k === "stocks" ? "share" : "fund"}, delete this one and add the new one.</div>` : "");
     $("mEdModal").hidden = false; });
