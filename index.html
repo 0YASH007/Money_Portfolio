@@ -1248,7 +1248,7 @@ body.mro .sipbar{display:none}
     { key: "mfs",    title: "🧺 Mutual funds", fields: [["name", "Search fund name", "mf"], ["units", "Units", "n"], ["invested", "Invested ₹ (optional)", "n"]] },
     { key: "sips",   title: "🔁 SIPs (monthly)", fields: [["name", "Fund"], ["amount", "₹ / month", "n"], ["day", "Debit date (1-31)", "n"], ["bankId", "Debited from", "acct"]] },
     { key: "emis",   title: "🏷️ EMIs (monthly)", fields: [["name", "Loan / item"], ["amount", "Full EMI ₹ / month", "n"], ["day", "Debit date (1-31)", "n"], ["with", "Shared with (e.g. Dad)"], ["share", "My share % (blank = 100)", "n"], ["start", "First EMI date", "d"], ["months", "Total EMIs (months)", "n"]] },
-    { key: "cards",  title: "💳 Credit cards", fields: [["name", "Card name e.g. HDFC Millennia (no card number)"], ["limit", "Credit limit ₹", "n"], ["amount", "Outstanding now ₹", "n"], ["stmt", "Statement day (1-31)", "n"], ["due", "Due day (1-31)", "n"], ["best", "Best for e.g. Swiggy, Amazon, fuel"], ["reward", "Reward e.g. 5% cashback"], ["bankId", "Bill paid from", "acct"]] },
+    { key: "cards",  title: "💳 Credit cards", fields: [["name", "Card name e.g. HDFC Millennia (no card number)"], ["limit", "Credit limit ₹", "n"], ["amount", "Outstanding now ₹", "n"], ["stmt", "Last statement date", "d"], ["due", "Bill due date", "d"], ["best", "Best for e.g. Swiggy, Amazon, fuel"], ["reward", "Reward e.g. 5% cashback"], ["bankId", "Bill paid from", "acct"]] },
     { key: "spends", title: "🧾 Daily spends & money in", fields: [["kind", "Type", "kind"], ["date", "Date", "d"], ["amount", "Amount ₹", "n"], ["name", "On what? / From where?"], ["bankId", "Bank", "acct"]] }
   ];
   const BANKS = ["HDFC Bank","ICICI Bank","State Bank of India","Axis Bank","Kotak Mahindra Bank","Bank of Baroda","Punjab National Bank","Union Bank of India","Canara Bank","UCO Bank","Bank of India","Central Bank of India","Indian Bank","Indian Overseas Bank","IDBI Bank","IDFC FIRST Bank","IndusInd Bank","Yes Bank","Federal Bank","RBL Bank","AU Small Finance Bank","Bandhan Bank","DBS Bank","Standard Chartered","HSBC","Citi","Saraswat Bank","Cosmos Bank","SVC Bank","Abhyudaya Bank","NKGSB Bank","TJSB Bank","Bank of Maharashtra","Punjab & Sind Bank","Karnataka Bank","South Indian Bank","Karur Vysya Bank","City Union Bank","Jana Small Finance Bank","Equitas Small Finance Bank","Ujjivan Small Finance Bank","Paytm Payments Bank","Airtel Payments Bank","India Post Payments Bank","Post Office"];
@@ -1278,8 +1278,8 @@ body.mro .sipbar{display:none}
       ${L("Credit limit ₹", `<input data-mf="limit" inputmode="decimal" placeholder="e.g. 100000">`)}
       ${L("Outstanding now ₹", `<input data-mf="amount" inputmode="decimal" placeholder="e.g. 0">`, "What you owe today (from the card app)")}
       ${L("Bill paid from", `<select data-mf="bankId" class="mbsel">${bankOpts("")}</select>`)}
-      ${L("Statement day", `<input data-mf="stmt" inputmode="numeric" placeholder="e.g. 15">`, "Day of month the bill is made")}
-      ${L("Due day", `<input data-mf="due" inputmode="numeric" placeholder="e.g. 4">`, "Last day to pay without interest")}
+      ${L("Last statement date", `<input data-mf="stmt" type="date">`, "Date on your latest bill — it repeats every month")}
+      ${L("Bill due date", `<input data-mf="due" type="date">`, "Pay-by date on that bill")}
       ${L("Best for", `<input data-mf="best" maxlength="60" placeholder="e.g. Swiggy, Amazon, fuel">`, "Words separated by commas — used to suggest this card in spends")}
       ${L("Reward", `<input data-mf="reward" maxlength="40" placeholder="e.g. 5% cashback">`)}
     </div></details>`; }
@@ -1379,7 +1379,8 @@ body.mro .sipbar{display:none}
   const acctOf = id => (MONEY.banks || []).find(b => b.id === id) || (MONEY.cards || []).find(c => c.id === id) || null;
   const acctLabel = a => !a ? "" : isCard(a.id) ? "💳 " + a.name : bankLabel(a);
   // credit-card dates: next statement, its due date, and interest-free days for a purchase made today
-  function cardDates(c){ const t = new Date(todayKey() + "T00:00:00"), sd = +c.stmt, dd = +c.due; if (!sd || !dd) return null;
+  const dayOf = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? +String(v).slice(8, 10) : +v || 0;   // a full date or (older entries) just the day number
+  function cardDates(c){ const t = new Date(todayKey() + "T00:00:00"), sd = dayOf(c.stmt), dd = dayOf(c.due); if (!sd || !dd) return null;
     const at = (y, m, d) => new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate()));
     let st = at(t.getFullYear(), t.getMonth(), sd); if (st < t) st = at(t.getFullYear(), t.getMonth() + 1, sd);        // next statement (today counts)
     let due = at(st.getFullYear(), st.getMonth(), dd); if (due <= st) due = at(st.getFullYear(), st.getMonth() + 1, dd); // its due date
@@ -1522,7 +1523,7 @@ body.mro .sipbar{display:none}
         else if (sec.key === "spends") { const bk = acctOf(x.bankId), cd = isCard(x.bankId); sub = (isIn(x) ? '<span class="up">➕ Money in</span> · ' : "") + mDate(x.date) + (x.bankId ? (isIn(x) ? (cd ? " · to " : " · into ") : (cd ? " · on " : " · from ")) + (bk ? esc(acctLabel(bk)) : "a deleted account") : " · cash"); }
         else if (sec.key === "cards") { const d = cardDates(x), lim = +x.limit || 0, used = +x.amount || 0, pct = lim ? used / lim * 100 : 0, bk = acctOf(x.bankId);
           sub = `${lim ? `Limit ${inr(lim)} · <span class="${pct > 30 ? "dn" : "up"}">used ${pct.toFixed(0)}%</span> · free ${inr(Math.max(0, lim - used))}` : "Add the limit (✎)"}</small>` +
-            (d ? `<small>🧾 Statement ${mDate(isoD(d.st))}${d.toSt === 0 ? " (today)" : ` (in ${d.toSt}d)`} · ⏰ <span class="${used > 0 && d.toDue <= 5 ? "dn" : ""}">pay by ${mDate(isoD(d.billDue))} (in ${d.toDue}d)</span> · buy today → <b>${d.free} days</b> interest-free</small>` : `<small class="dn">Add statement & due day (✎) to see dates</small>`) +
+            (d ? `<small>🧾 Statement ${mDate(isoD(d.st))}${d.toSt === 0 ? " (today)" : ` (in ${d.toSt}d)`} · ⏰ <span class="${used > 0 && d.toDue <= 5 ? "dn" : ""}">pay by ${mDate(isoD(d.billDue))} (in ${d.toDue}d)</span> · buy today → <b>${d.free} days</b> interest-free</small>` : `<small class="dn">Add the statement & due date (✎) to see dates</small>`) +
             (x.best || x.reward ? `<small>⭐ ${x.best ? "Best for: " + esc(x.best) : ""}${x.best && x.reward ? " · " : ""}${x.reward ? esc(x.reward) : ""}</small>` : "") +
             (used > 0 ? `<div class="sipbar"><button class="btn-s sipb ok" data-cardpay="${x.id}">💳 Pay bill${bk ? " from " + esc(bk.name) : ""}</button></div>` : "") + `<small style="display:none">`; }
         const nm = sec.key === "spends" ? (x.name || (isIn(x) ? "Money in" : "Spend")) : x.name;
@@ -1635,7 +1636,7 @@ body.mro .sipbar{display:none}
       MADD.cards.forEach(c => { if (have.has(String(c.name).toLowerCase())) {   // existing card: only fill in "Best for" / "Reward" (never change limits or amounts)
           const x = MONEY.cards.find(y => String(y.name).toLowerCase() === String(c.name).toLowerCase()); let ch = false;
           ["best", "reward"].forEach(f => { if (c[f] && x[f] !== c[f] && (!x[f] || /^Limit shared/.test(x[f]) || MADD.overwriteTips)) { x[f] = c[f]; ch = true; } }); if (ch) up++; return; } (MONEY.cards = MONEY.cards || []).push(Object.assign({ id: "card_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), amount: 0, updated: todayKey() }, c)); n++; });
-      const tot = MADD.cards.length; moneySave(); done(); toast("💳", `Added <b>${n}</b> card${n === 1 ? "" : "s"}${up ? ` · updated “Best for” on ${up}` : ""}${n + up < tot ? ` · ${tot - n - up} unchanged` : ""}. Tap ✎ on each to add statement & due day.`); }; }
+      const tot = MADD.cards.length; moneySave(); done(); toast("💳", `Added <b>${n}</b> card${n === 1 ? "" : "s"}${up ? ` · updated “Best for” on ${up}` : ""}${n + up < tot ? ` · ${tot - n - up} unchanged` : ""}. Tap ✎ on each to add the statement & due date.`); }; }
 
 
   // ---------- cloud sync (Firebase: Google sign-in + Firestore) ----------
