@@ -9,7 +9,7 @@
 <link rel="icon" id="favicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💎</text></svg>">
 <title>iPhone 18 Pro Max Fund</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
-<meta name="build" content="2026-12-11-c">
+<meta name="build" content="2026-12-11-d">
 <script>
 /* self-update: if the server has a newer build than this cached copy, reload once */
 (function(){ try { var mine = document.querySelector('meta[name="build"]').content;
@@ -1031,7 +1031,12 @@ body.mro .sipbar{display:none}
   function manualBankPart(){ const bk = (BOUGHT && BOUGHT.take && BOUGHT.take.pending) ? acctOf(BOUGHT.take.id) : rblBank(), amt = (BOUGHT && BOUGHT.take && BOUGHT.take.pending) ? +BOUGHT.take.amt : BUY_DEFAULT.take;
     if (!bk) return null; return (MONEY.spends || []).find(x => x.kind !== "in" && x.bankId === bk.id && Math.abs((+x.amount || 0) - amt) < 1 && (x.date || "") >= "2026-12-01") || null; }
   // a ₹7,000 RBL spend you entered yourself counts as the bank part: link it instead of taking it again
-  function linkManualBankPart(){ if (IPTAKE || (CLOUD.user && !CLOUD.moneyReady) || document.body.classList.contains("ro") || document.body.classList.contains("mro")) return false;
+  function linkManualBankPart(){ if ((CLOUD.user && !CLOUD.moneyReady) || document.body.classList.contains("ro") || document.body.classList.contains("mro")) return false;
+    // the linked spend was deleted from Spends (that already put the money back in the bank): forget it, so the ₹7,000 counts as not taken
+    if (IPTAKE && !(MONEY.spends || []).some(x => x.id === IPTAKE.spendId)) { IPTAKE = null;
+      if (BOUGHT && BOUGHT.take && BOUGHT.take.pre) { BOUGHT.take.pending = true; delete BOUGHT.take.pre; if (BOUGHT.spendId) delete BOUGHT.spendId; try { localStorage.setItem(LS + "_bought", JSON.stringify(BOUGHT)); } catch(e){} CLOUD.putSetting("bought", { v: BOUGHT }); }
+      try { localStorage.setItem(LS + "_iptake", "null"); } catch(e){} CLOUD.putSetting("iptake", { v: null }); }
+    if (IPTAKE) return false;
     if (BOUGHT && BOUGHT.take && !BOUGHT.take.pending) return false; const x = manualBankPart(); if (!x) return false;
     IPTAKE = { id: x.bankId, amt: +x.amount, spendId: x.id, date: x.date, manual: true };
     if (BOUGHT && BOUGHT.take && BOUGHT.take.pending) { BOUGHT.take.pending = false; BOUGHT.take.pre = true; try { localStorage.setItem(LS + "_bought", JSON.stringify(BOUGHT)); } catch(e){} CLOUD.putSetting("bought", { v: BOUGHT }); }
