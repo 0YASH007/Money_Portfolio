@@ -9,7 +9,7 @@
 <link rel="icon" id="favicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💎</text></svg>">
 <title>iPhone 18 Pro Max Fund</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
-<meta name="build" content="2026-12-11-a">
+<meta name="build" content="2026-12-11-b">
 <script>
 /* self-update: if the server has a newer build than this cached copy, reload once */
 (function(){ try { var mine = document.querySelector('meta[name="build"]').content;
@@ -1028,6 +1028,14 @@ body.mro .sipbar{display:none}
   let IPTAKE = null; try { IPTAKE = JSON.parse(localStorage.getItem(LS + "_iptake") || "null"); } catch(e){}
   function iptakeSave(){ try { localStorage.setItem(LS + "_iptake", JSON.stringify(IPTAKE)); } catch(e){} CLOUD.putSetting("iptake", { v: IPTAKE }); renderBought(); }
   const rblBank = () => (MONEY.banks || []).find(b => /rbl/i.test(b.name || ""));
+  function manualBankPart(){ const bk = (BOUGHT && BOUGHT.take && BOUGHT.take.pending) ? acctOf(BOUGHT.take.id) : rblBank(), amt = (BOUGHT && BOUGHT.take && BOUGHT.take.pending) ? +BOUGHT.take.amt : BUY_DEFAULT.take;
+    if (!bk) return null; return (MONEY.spends || []).find(x => x.kind !== "in" && x.bankId === bk.id && Math.abs((+x.amount || 0) - amt) < 1 && (x.date || "") >= "2026-12-01") || null; }
+  // a ₹7,000 RBL spend you entered yourself counts as the bank part: link it instead of taking it again
+  function linkManualBankPart(){ if (IPTAKE || (CLOUD.user && !CLOUD.moneyReady) || document.body.classList.contains("ro") || document.body.classList.contains("mro")) return false;
+    if (BOUGHT && BOUGHT.take && !BOUGHT.take.pending) return false; const x = manualBankPart(); if (!x) return false;
+    IPTAKE = { id: x.bankId, amt: +x.amount, spendId: x.id, date: x.date, manual: true };
+    if (BOUGHT && BOUGHT.take && BOUGHT.take.pending) { BOUGHT.take.pending = false; BOUGHT.take.pre = true; try { localStorage.setItem(LS + "_bought", JSON.stringify(BOUGHT)); } catch(e){} CLOUD.putSetting("bought", { v: BOUGHT }); }
+    try { localStorage.setItem(LS + "_iptake", JSON.stringify(IPTAKE)); } catch(e){} CLOUD.putSetting("iptake", { v: IPTAKE }); return true; }
   const bankPartTaken = () => !!(IPTAKE || (BOUGHT && BOUGHT.take && !BOUGHT.take.pending && BOUGHT.spendId));
   const BUY_DEFAULT = { date: "2026-12-02", price: 132000, take: 7000, dad: 10000, dadOwes: 40000 };   // known purchase: pre-filled in the confirmation
   const boughtHidden = () => !!(BOUGHT && BOUGHT.hidden);
@@ -1036,7 +1044,7 @@ body.mro .sipbar{display:none}
     const vi = $("v-iphone"); if (boughtHidden() && vi && !vi.hidden && location.hash !== "#bought" && VIEWS_READY) showView("money"); }
   function renderBought(){ const el = $("boughtBox"); if (!el) return; const ro = document.body.classList.contains("ro") || document.body.classList.contains("mro");
     $("ipEyebrow").textContent = BOUGHT ? "Purchased 🎉" : "Next upgrade"; applyBoughtTab();
-    { const rb = $("ringUndoBox"); if (rb) { let h = ""; if (!ro) {
+    { const rb = $("ringUndoBox"); if (rb) { let h = ""; if (!ro) { linkManualBankPart();
         const T = BOUGHT && BOUGHT.take, amt = T && T.pending ? +T.amt : BUY_DEFAULT.take, bk = T && T.pending ? acctOf(T.id) : rblBank();
         if (!bankPartTaken() && amt > 0 && bk) h += `<button class="btn-s" data-btake title="Take it from the bank and add to spends">🏦 ${inr(amt)} paid from ${esc(bk.name || "bank")}</button> `;
         if (IPTAKE) h += `<button class="btn-s" data-buntake title="Put the ${inr(+IPTAKE.amt)} back in ${esc((acctOf(IPTAKE.id) || {}).name || "the bank")} and remove the spend">↺ Undo ${inr(+IPTAKE.amt)}</button> `;
@@ -1110,7 +1118,7 @@ body.mro .sipbar{display:none}
       anim.onfinish = () => { chip.remove(); burst(a.left + a.width / 2, a.top + a.height / 2, 70);
         if (row) { row.classList.remove("justadded"); void row.offsetWidth; row.classList.add("justadded"); }
         amt.classList.add("amthit"); setTimeout(() => amt.classList.remove("amthit"), 700); chime(5000); done(); }; }, 450); }
-  function takeBankPart(){ if (bankPartTaken()) return;
+  function takeBankPart(){ if (linkManualBankPart()) { renderBought(); toast("🔗", "You'd already added this ₹7,000 in Spends — linked it, nothing taken twice."); return; } if (bankPartTaken()) return;
     if (CLOUD.user && !CLOUD.moneyReady) { toast("⏳", "Still loading your Money data — try again in a few seconds."); return; }
     const T = BOUGHT && BOUGHT.take && BOUGHT.take.pending ? BOUGHT.take : null, bk = T ? acctOf(T.id) : rblBank(), amt = T ? +T.amt : BUY_DEFAULT.take;
     if (!bk || !(amt > 0)) { toast("🏦", "Add your RBL account under Bank balances first."); return; }
@@ -1880,7 +1888,7 @@ body.mro .sipbar{display:none}
   function moneySave(){ try { localStorage.setItem(MK, JSON.stringify(MONEY)); } catch(e){} CLOUD.putSetting("money", MONEY); renderMoney(); }
   function fitLists(){ document.querySelectorAll("#mGrid .mlist").forEach(l => { const r = [...l.children].filter(e => e.classList.contains("mrow")).slice(0, 4);
     }); }
-  function renderMoney(){
+  function renderMoney(){ try { if (typeof renderBought === "function" && $("ringUndoBox")) setTimeout(renderBought, 0); } catch(e){}
     if (!$("mGrid")) return; try { fdAlerts(); } catch(e){} try { renderTips(); } catch(e){}
     const M = MONEY, bank = mSum(M.banks, "amount"), fd = mSum(M.fds, "amount");
     const vSum = k => (M[k] || []).reduce((a, x) => a + itemValue(k, x), 0), stV = vSum("stocks"), mfV = vSum("mfs");
