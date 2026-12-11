@@ -9,7 +9,7 @@
 <link rel="icon" id="favicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💎</text></svg>">
 <title>iPhone 18 Pro Max Fund</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
-<meta name="build" content="2026-12-11-b">
+<meta name="build" content="2026-12-11-c">
 <script>
 /* self-update: if the server has a newer build than this cached copy, reload once */
 (function(){ try { var mine = document.querySelector('meta[name="build"]').content;
@@ -1044,21 +1044,21 @@ body.mro .sipbar{display:none}
     const vi = $("v-iphone"); if (boughtHidden() && vi && !vi.hidden && location.hash !== "#bought" && VIEWS_READY) showView("money"); }
   function renderBought(){ const el = $("boughtBox"); if (!el) return; const ro = document.body.classList.contains("ro") || document.body.classList.contains("mro");
     $("ipEyebrow").textContent = BOUGHT ? "Purchased 🎉" : "Next upgrade"; applyBoughtTab();
-    { const rb = $("ringUndoBox"); if (rb) { let h = ""; if (!ro) { linkManualBankPart();
-        const T = BOUGHT && BOUGHT.take, amt = T && T.pending ? +T.amt : BUY_DEFAULT.take, bk = T && T.pending ? acctOf(T.id) : rblBank();
-        if (!bankPartTaken() && amt > 0 && bk) h += `<button class="btn-s" data-btake title="Take it from the bank and add to spends">🏦 ${inr(amt)} paid from ${esc(bk.name || "bank")}</button> `;
-        if (IPTAKE) h += `<button class="btn-s" data-buntake title="Put the ${inr(+IPTAKE.amt)} back in ${esc((acctOf(IPTAKE.id) || {}).name || "the bank")} and remove the spend">↺ Undo ${inr(+IPTAKE.amt)}</button> `;
-        if (BOUGHT) h += `<button class="btn-s" data-bundo title="Undo the iPhone purchase">↺ Undo iPhone</button>`; }
-      rb.innerHTML = h; } }
+    if (!ro) linkManualBankPart();
+    const takeBtns = () => { if (ro) return ""; let h = ""; const T = BOUGHT && BOUGHT.take, amt = T && T.pending ? +T.amt : BUY_DEFAULT.take, bk = T && T.pending ? acctOf(T.id) : rblBank();
+      if (!bankPartTaken() && amt > 0 && bk) h += `<button class="btn-s" data-btake title="Take it from the bank and add to spends">🏦 ${inr(amt)} paid from ${esc(bk.name || "bank")}</button> `;
+      if (IPTAKE) h += `<button class="btn-s" data-buntake title="Put the ${inr(+IPTAKE.amt)} back in ${esc((acctOf(IPTAKE.id) || {}).name || "the bank")} and remove the spend">↺ Undo ${inr(+IPTAKE.amt)}</button> `;
+      return h; };
+    { const rb = $("ringUndoBox"); if (rb) rb.innerHTML = BOUGHT && !ro ? `<button class="btn-s" data-bundo title="Undo the iPhone purchase">↺ Undo iPhone</button>` : ""; }
     { const can = !BOUGHT && !ro; $("stage").classList.toggle("buyable", can); const st = $("stage"); if (can) { st.setAttribute("role", "button"); st.tabIndex = 0; st.setAttribute("aria-label", "Tap the phone once you've bought it"); } else { st.removeAttribute("role"); st.removeAttribute("tabindex"); st.removeAttribute("aria-label"); } }
-    if (!BOUGHT) { el.innerHTML = ""; return; }
+    if (!BOUGHT) { el.innerHTML = takeBtns(); return; }
     const d = new Date(BOUGHT.date + "T00:00:00"), ac = new Date(d); ac.setDate(ac.getDate() + 60);
     const acDays = Math.round((ac - new Date(new Date().toDateString())) / 864e5), S = Math.max(0, saved()), P = +BOUGHT.price || 0;
     el.innerHTML = `<div class="bdone">✅ <b>Purchased on ${d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</b>${P ? ` for <b>${inr(P)}</b>` : ""}
       ${P ? `<div>Saved ${inr(S)} — ${S >= P ? `<span class="up">covered it fully${S > P ? `, ${inr(S - P)} left over` : ""}</span>` : `${(S / P * 100).toFixed(0)}% of the price; ${inr(P - S)} came from elsewhere`}</div>` : ""}
       ${BOUGHT.cash != null ? `<div>💵 Saved cash ${inr(BOUGHT.cash)}${BOUGHT.take && BOUGHT.take.amt ? ` · 🏦 ${inr(BOUGHT.take.amt)} from ${esc(acctLabel(acctOf(BOUGHT.take.id)) || "the bank")}${BOUGHT.take.pending ? " (not taken yet)" : ""}` : ""}${BOUGHT.dad ? ` · 👨 ${inr(BOUGHT.dad)} from Dad` : ""}</div>${BOUGHT.dadOwes ? `<div>👨 Dad still owes you <b>${inr(BOUGHT.dadOwes)}</b></div>` : ""}` : BOUGHT.take && BOUGHT.take.amt ? `<div>🏦 ${inr(BOUGHT.take.amt)} taken from ${esc(acctLabel(acctOf(BOUGHT.take.id)) || "the bank")}; the rest was paid from saved cash</div>` : BOUGHT.spendId ? `<div>🧾 Logged in Money › Daily spends</div>` : ""}
       ${acDays >= 0 ? `<div>🛡️ AppleCare+ can be added until <b>${ac.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</b> (${acDays} day${acDays === 1 ? "" : "s"} left) — Settings › General › About › Add AppleCare+ Coverage</div>` : ""}
-      ${ro ? "" : `${BOUGHT.take && BOUGHT.take.pending ? `<button class="btn-s" data-btake>🏦 ${inr(+BOUGHT.take.amt)} has left ${esc((acctOf(BOUGHT.take.id) || {}).name || "the bank")} — take it now</button> ` : ""}${BOUGHT.hidden ? `<button class="btn-s" id="boughtShow">📱 Show iPhone tab again</button> ` : ""}<button class="btn-s" id="boughtUndo">↺ Undo purchase</button>`}</div>`; }
+      ${ro ? "" : `${takeBtns()}${BOUGHT.hidden ? `<button class="btn-s" id="boughtShow">📱 Show iPhone tab again</button> ` : ""}<button class="btn-s" id="boughtUndo">↺ Undo purchase</button>`}</div>`; }
   function openBuy(){ ["unbox_box.webp", "unbox_back.webp", "unbox_front.webp"].forEach(u => { const i = new Image(); i.src = u; }); $("buyPrice").value = BUY_DEFAULT.price || target(); $("buyDate").value = BUY_DEFAULT.date || todayKey();
     { const rbl = (MONEY.banks || []).find(b => /rbl/i.test(b.name || "")); $("buyBank").innerHTML = bankOpts(rbl ? rbl.id : "", false); } $("buyTake").value = IPTAKE ? IPTAKE.amt : BUY_DEFAULT.take; $("buyNow").checked = !!IPTAKE; $("buyNow").disabled = !!IPTAKE;
     if (IPTAKE) { $("buyBank").value = IPTAKE.id; $("buyTake").disabled = true; $("buyBank").disabled = true; } else { $("buyTake").disabled = false; $("buyBank").disabled = false; } $("buyDad").value = BUY_DEFAULT.dad; $("buyDadOwes").value = BUY_DEFAULT.dadOwes; buySplit(); $("buyOv").classList.add("show"); setTimeout(() => $("buyGo").focus(), 50); }
